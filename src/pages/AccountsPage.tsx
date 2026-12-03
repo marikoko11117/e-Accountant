@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   FolderTree,
   Plus,
@@ -13,12 +13,13 @@ import {
   CornerDownRight,
   ListTree,
   Table as TableIcon,
+  Download,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
+import { useBooksData } from '../hooks/useBooksData';
 import { Account, AccountType, ACCOUNT_TYPE_CONFIG } from '../types/account';
 import {
-  getAccounts,
   createAccount,
   updateAccount,
   archiveAccount,
@@ -29,21 +30,31 @@ import {
 } from '../services/accountService';
 import { AccountFormModal } from '../components/accounts/AccountFormModal';
 import { AccountActionModal } from '../components/accounts/AccountActionModal';
+import { SubfolderShelfView } from '../components/accounts/SubfolderShelfView';
+import { exportAccountsToCSV } from '../utils/csvExport';
+import { EmptyAccountsState } from '../components/common/EmptyState';
+import { formatMoney, usePreferredCurrency } from '../utils/formatMoney';
 
 export const AccountsPage: React.FC = () => {
   const { user, isDemo } = useAuth();
   const { t } = useLanguage();
+  const [currency] = usePreferredCurrency();
+  const {
+    accounts,
+    loading,
+    error,
+    refresh: refreshBooksData,
+  } = useBooksData();
 
-  const [accounts, setAccounts] = useState<Account[]>([]);
-  const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedType, setSelectedType] = useState<AccountType | 'all'>('all');
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'archived'>('active');
-  const [viewMode, setViewMode] = useState<'grouped' | 'flat'>('grouped');
+  const [viewMode, setViewMode] = useState<'shelves' | 'sheet'>('sheet');
 
   // Modal states
   const [isFormModalOpen, setIsFormModalOpen] = useState(false);
   const [editingAccount, setEditingAccount] = useState<Account | null>(null);
+  const [presetType, setPresetType] = useState<AccountType>('asset');
 
   const [actionModalOpen, setActionModalOpen] = useState(false);
   const [actionTargetAccount, setActionTargetAccount] = useState<Account | null>(null);
@@ -54,31 +65,12 @@ export const AccountsPage: React.FC = () => {
   const [isSeeding, setIsSeeding] = useState(false);
   const [seedSuccessBanner, setSeedSuccessBanner] = useState(false);
 
-  // Fetch accounts on mount and whenever user changes
-  const fetchAccounts = async () => {
-    if (!user) return;
-    try {
-      setLoading(true);
-      const list = await getAccounts(user.uid, isDemo);
-      setAccounts(list);
-    } catch (err) {
-      console.error('Failed to load accounts:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchAccounts();
-  }, [user, isDemo]);
-
-  // Handle Seeding
   const handleSeedStandard = async () => {
     if (!user) return;
     try {
       setIsSeeding(true);
-      const updated = await seedStandardAccounts(user.uid, isDemo);
-      setAccounts(updated);
+      await seedStandardAccounts(user.uid, isDemo);
+      await refreshBooksData();
       setSeedSuccessBanner(true);
       setTimeout(() => setSeedSuccessBanner(false), 5000);
     } catch (err) {
@@ -88,7 +80,6 @@ export const AccountsPage: React.FC = () => {
     }
   };
 
-  // Handle Create or Update
   const handleSaveAccount = async (
     data: Omit<Account, 'id' | 'currentBalance' | 'createdAt' | 'updatedAt'>
   ) => {
@@ -98,16 +89,21 @@ export const AccountsPage: React.FC = () => {
     } else {
       await createAccount(user.uid, data, isDemo);
     }
-    await fetchAccounts();
+    await refreshBooksData();
   };
 
-  // Open Edit Modal
   const openEditModal = (acc: Account) => {
     setEditingAccount(acc);
+    setPresetType(acc.type);
     setIsFormModalOpen(true);
   };
 
-  // Open Action Modal (Archive / Unarchive / Delete)
+  const openNewModal = (_initialDigit?: string, accountType?: AccountType) => {
+    setEditingAccount(null);
+    setPresetType(accountType || 'asset');
+    setIsFormModalOpen(true);
+  };
+
   const openActionModal = async (acc: Account, type: 'archive' | 'unarchive' | 'delete') => {
     if (!user) return;
     setActionTargetAccount(acc);
@@ -134,18 +130,14 @@ export const AccountsPage: React.FC = () => {
     } else if (actionType === 'delete') {
       await deleteAccount(user.uid, actionTargetAccount.id, isDemo);
     }
-    await fetchAccounts();
+    await refreshBooksData();
   };
 
-  // Filter accounts
   const filteredAccounts = useMemo(() => {
     return accounts.filter((acc) => {
-      // Type filter
       if (selectedType !== 'all' && acc.type !== selectedType) return false;
-      // Status filter
       if (statusFilter === 'active' && acc.status !== 'active') return false;
       if (statusFilter === 'archived' && acc.status !== 'archived') return false;
-      // Search
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
         const matchesCode = acc.code.toLowerCase().includes(q);
@@ -157,40 +149,50 @@ export const AccountsPage: React.FC = () => {
     });
   }, [accounts, selectedType, statusFilter, searchQuery]);
 
-  // Build hierarchical tree structure: top-level accounts and their children
-  const hierarchicalAccounts = useMemo(() => {
-    const parentMap = new Map<string, Account[]>();
-    const rootAccounts: Account[] = [];
+  // Hierarchical flat sheet order: root accounts followed cleanly by indented child accounts
+  const sheetRows = useMemo(() => {
+    const childMap = new Map<string, Account[]>();
+    const roots: Account[] = [];
 
-    // Map children by parentAccountId
     for (const acc of filteredAccounts) {
-      if (acc.parentAccountId) {
-        const list = parentMap.get(acc.parentAccountId) || [];
+      if (acc.parentAccountId && filteredAccounts.some((p) => p.id === acc.parentAccountId)) {
+        const list = childMap.get(acc.parentAccountId) || [];
         list.push(acc);
-        parentMap.set(acc.parentAccountId, list);
+        childMap.set(acc.parentAccountId, list);
       } else {
-        rootAccounts.push(acc);
+        roots.push(acc);
       }
     }
 
-    // Return items with their nested children
-    return rootAccounts.map((root) => ({
-      account: root,
-      children: parentMap.get(root.id) || [],
-    }));
+    const ordered: Array<{ account: Account; isChild: boolean }> = [];
+    for (const root of roots) {
+      ordered.push({ account: root, isChild: false });
+      for (const child of childMap.get(root.id) || []) {
+        ordered.push({ account: child, isChild: true });
+      }
+    }
+    return ordered;
   }, [filteredAccounts]);
 
-  // Statistics
+  const registerTotals = useMemo(() => {
+    let debit = 0;
+    let credit = 0;
+    for (const acc of filteredAccounts) {
+      if (acc.normalBalance === 'debit') debit += acc.currentBalance || 0;
+      else credit += acc.currentBalance || 0;
+    }
+    return { debit, credit };
+  }, [filteredAccounts]);
+
   const stats = useMemo(() => {
     const total = accounts.length;
     const active = accounts.filter((a) => a.status === 'active').length;
-    const archived = accounts.filter((a) => a.status === 'archived').length;
     const assets = accounts.filter((a) => a.type === 'asset').length;
     const liabilities = accounts.filter((a) => a.type === 'liability').length;
     const equity = accounts.filter((a) => a.type === 'equity').length;
     const income = accounts.filter((a) => a.type === 'income').length;
     const expenses = accounts.filter((a) => a.type === 'expense').length;
-    return { total, active, archived, assets, liabilities, equity, income, expenses };
+    return { total, active, assets, liabilities, equity, income, expenses };
   }, [accounts]);
 
   const typeTabs: { key: AccountType | 'all'; labelKey: string }[] = [
@@ -203,53 +205,84 @@ export const AccountsPage: React.FC = () => {
   ];
 
   return (
-    <div className="space-y-6">
-      {/* Top Banner Notice when seeded */}
+    <div className="space-y-6 pb-16">
+      {error && (
+        <div className="neo-inset p-3.5 text-xs text-rose-700 dark:text-rose-300 flex items-center justify-between gap-3">
+          <span>{error}</span>
+          <button
+            type="button"
+            onClick={() => void refreshBooksData()}
+            className="neo-btn px-3 py-1.5 text-xs font-bold text-rose-700 dark:text-rose-200 shrink-0"
+          >
+            {t('common.retry')}
+          </button>
+        </div>
+      )}
+
       {seedSuccessBanner && (
-        <div className="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/70 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200 text-xs flex items-center justify-between animate-in fade-in slide-in-from-top-2">
+        <div className="neo-inset p-4 text-emerald-700 dark:text-emerald-300 text-xs flex items-center justify-between">
           <div className="flex items-center space-x-2">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
             <span className="font-semibold">{t('accounts.seedSuccess')}</span>
           </div>
           <button
+            type="button"
             onClick={() => setSeedSuccessBanner(false)}
-            className="text-emerald-600 hover:text-emerald-900"
+            aria-label={t('accounts.dismissAria')}
+            className="min-h-[36px] min-w-[36px] flex items-center justify-center text-slate-500 hover:text-slate-900 dark:hover:text-white rounded-lg"
           >
             ✕
           </button>
         </div>
       )}
 
-      {/* Header & Primary Actions */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      {/* Page Header */}
+      <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 pb-5 border-b border-slate-200/70 dark:border-slate-800">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white flex items-center space-x-2">
+          <h1 className="text-2xl font-display font-bold tracking-tight text-slate-900 dark:text-white flex items-center space-x-2.5">
             <FolderTree className="w-6 h-6 text-brand-600" />
             <span>{t('accounts.title')}</span>
           </h1>
-          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1 max-w-2xl leading-relaxed">
-            {t('accounts.subtitle')}
+          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
+            {t('accounts.summaryLine')
+              .replace('{total}', String(stats.total))
+              .replace('{active}', String(stats.active))
+              .replace('{assets}', String(stats.assets))
+              .replace('{liabilities}', String(stats.liabilities))
+              .replace('{equity}', String(stats.equity))
+              .replace('{income}', String(stats.income))
+              .replace('{expenses}', String(stats.expenses))}
           </p>
         </div>
 
-        <div className="flex items-center space-x-2.5">
+        <div className="flex flex-wrap items-center gap-2">
           {accounts.length === 0 && (
             <button
+              type="button"
               onClick={handleSeedStandard}
               disabled={isSeeding}
-              className="inline-flex items-center space-x-2 px-3.5 py-2.5 rounded-xl border border-brand-200 dark:border-brand-800 bg-brand-50/80 dark:bg-brand-950/40 text-brand-700 dark:text-brand-300 text-xs font-semibold hover:bg-brand-100 transition-all shadow-sm disabled:opacity-60"
+              className="neo-btn min-h-[40px] inline-flex items-center space-x-2 px-3.5 py-2 text-xs font-semibold text-brand-600 dark:text-brand-400 disabled:opacity-60"
             >
-              {isSeeding ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4 text-amber-500" />}
+              {isSeeding ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
               <span>{t('accounts.seedStandard')}</span>
             </button>
           )}
 
           <button
-            onClick={() => {
-              setEditingAccount(null);
-              setIsFormModalOpen(true);
-            }}
-            className="inline-flex items-center space-x-2 px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 active:scale-95 text-white text-xs font-semibold shadow-md shadow-brand-500/20 transition-all"
+            type="button"
+            onClick={() => exportAccountsToCSV(filteredAccounts, currency)}
+            disabled={filteredAccounts.length === 0}
+            title={t('accounts.exportCsv')}
+            className="neo-btn min-h-[40px] inline-flex items-center space-x-1.5 px-3.5 py-2 text-xs font-semibold disabled:opacity-50"
+          >
+            <Download className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+            <span>{t('accounts.exportCsv')}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => openNewModal()}
+            className="neo-btn-primary inline-flex items-center space-x-1.5 px-4 py-2 text-xs font-bold"
           >
             <Plus className="w-4 h-4" />
             <span>{t('accounts.newAccount')}</span>
@@ -257,46 +290,18 @@ export const AccountsPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Summary KPI Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3">
-        <div className="p-3.5 rounded-2xl liquid-glass press-bounce shadow-sm hover:shadow-md transition-all">
-          <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">{t('accounts.totalCount')}</p>
-          <p className="mt-1 text-xl font-bold text-slate-900 dark:text-white font-mono tabular-nums">{stats.total}</p>
-        </div>
-        <div className="p-3.5 rounded-2xl liquid-glass press-bounce shadow-sm hover:shadow-md transition-all">
-          <p className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">{t('accounts.activeCount')}</p>
-          <p className="mt-1 text-xl font-bold text-slate-900 dark:text-white font-mono tabular-nums">{stats.active}</p>
-        </div>
-        <div className="p-3.5 rounded-2xl liquid-glass press-bounce shadow-sm hover:shadow-md transition-all">
-          <p className="text-[11px] font-semibold text-amber-600 dark:text-amber-400 uppercase tracking-wider">{t('accounts.archivedCount')}</p>
-          <p className="mt-1 text-xl font-bold text-slate-900 dark:text-white font-mono tabular-nums">{stats.archived}</p>
-        </div>
-        <div className="p-3.5 rounded-2xl liquid-glass press-bounce shadow-sm hover:shadow-md transition-all">
-          <p className="text-[11px] font-semibold text-sky-600 dark:text-sky-400 uppercase tracking-wider">Assets / Liab.</p>
-          <p className="mt-1 text-xl font-bold text-slate-900 dark:text-white font-mono tabular-nums">{stats.assets} / {stats.liabilities}</p>
-        </div>
-        <div className="p-3.5 rounded-2xl liquid-glass press-bounce shadow-sm hover:shadow-md transition-all">
-          <p className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 uppercase tracking-wider">Equity</p>
-          <p className="mt-1 text-xl font-bold text-slate-900 dark:text-white font-mono tabular-nums">{stats.equity}</p>
-        </div>
-        <div className="p-3.5 rounded-2xl liquid-glass press-bounce shadow-sm hover:shadow-md transition-all">
-          <p className="text-[11px] font-semibold text-violet-600 dark:text-violet-400 uppercase tracking-wider">Inc. / Exp.</p>
-          <p className="mt-1 text-xl font-bold text-slate-900 dark:text-white font-mono tabular-nums">{stats.income} / {stats.expenses}</p>
-        </div>
-      </div>
-
-      {/* Filter Toolbar */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 p-3 rounded-2xl liquid-glass shadow-sm">
-        {/* Account Type Tabs */}
-        <div className="flex flex-wrap items-center gap-1">
+      {/* Slim Neomorphic Filter & View Toolbar */}
+      <div className="neo-card p-3 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+        <div className="neo-inset p-1 flex flex-wrap items-center gap-1 w-fit">
           {typeTabs.map((tab) => (
             <button
               key={tab.key}
+              type="button"
               onClick={() => setSelectedType(tab.key)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all press-bounce ${
+              className={`px-3 py-1.5 text-xs font-semibold transition-colors ${
                 selectedType === tab.key
-                  ? 'bg-brand-500/15 text-brand-600 dark:text-brand-300 shadow-sm ring-1 ring-brand-500/30'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-white/40 dark:hover:bg-white/5'
+                  ? 'neo-btn-primary text-white'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
               {t(tab.labelKey as Parameters<typeof t>[0])}
@@ -304,9 +309,7 @@ export const AccountsPage: React.FC = () => {
           ))}
         </div>
 
-        {/* Right controls: search, status, and view toggle */}
         <div className="flex flex-wrap items-center gap-2">
-          {/* Search Input */}
           <div className="relative flex-1 sm:w-56">
             <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
@@ -314,356 +317,229 @@ export const AccountsPage: React.FC = () => {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={t('accounts.searchPlaceholder')}
-              className="w-full pl-8 pr-3 py-1.5 rounded-xl liquid-glass-subtle text-slate-900 dark:text-white text-xs focus:outline-none focus:ring-2 focus:ring-brand-500/50"
+              className="w-full neo-inset pl-8 pr-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none"
             />
           </div>
 
-          {/* Status Filter */}
           <select
             value={statusFilter}
+            aria-label={t('accounts.filterStatusAria')}
             onChange={(e) => setStatusFilter(e.target.value as 'all' | 'active' | 'archived')}
-            className="px-2.5 py-1.5 rounded-xl liquid-glass-subtle text-slate-900 dark:text-white text-xs focus:outline-none focus:ring-2 focus:ring-brand-500/50"
+            className="neo-inset min-h-[40px] px-3 py-2 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none"
           >
             <option value="active">{t('accounts.filterActive')}</option>
             <option value="archived">{t('accounts.filterArchived')}</option>
             <option value="all">{t('accounts.filterAll')}</option>
           </select>
 
-          {/* View Toggle */}
-          <div className="flex items-center liquid-glass-subtle p-0.5 rounded-xl">
+          <div className="neo-inset p-1 inline-flex items-center space-x-1">
             <button
-              onClick={() => setViewMode('grouped')}
-              title={t('accounts.treeView')}
-              className={`p-1.5 rounded-lg transition-all press-bounce ${
-                viewMode === 'grouped'
-                  ? 'bg-white/80 dark:bg-white/10 text-brand-600 dark:text-brand-300 shadow-sm'
-                  : 'text-slate-500 dark:text-slate-400'
+              type="button"
+              onClick={() => setViewMode('sheet')}
+              title={t('accounts.sheetView')}
+              className={`inline-flex items-center space-x-1.5 px-2.5 py-1.5 text-xs font-semibold ${
+                viewMode === 'sheet'
+                  ? 'neo-btn-primary text-white'
+                  : 'text-slate-600 dark:text-slate-300'
               }`}
             >
-              <ListTree className="w-4 h-4" />
+              <TableIcon className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">{t('accounts.sheetView')}</span>
             </button>
             <button
-              onClick={() => setViewMode('flat')}
-              title={t('accounts.flatView')}
-              className={`p-1.5 rounded-lg transition-all press-bounce ${
-                viewMode === 'flat'
-                  ? 'bg-white/80 dark:bg-white/10 text-brand-600 dark:text-brand-300 shadow-sm'
-                  : 'text-slate-500 dark:text-slate-400'
+              type="button"
+              onClick={() => setViewMode('shelves')}
+              title={t('accounts.seriesView')}
+              className={`inline-flex items-center space-x-1.5 px-2.5 py-1.5 text-xs font-semibold ${
+                viewMode === 'shelves'
+                  ? 'neo-btn-primary text-white'
+                  : 'text-slate-600 dark:text-slate-300'
               }`}
             >
-              <TableIcon className="w-4 h-4" />
+              <ListTree className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">{t('accounts.seriesView')}</span>
             </button>
           </div>
         </div>
       </div>
 
-      {/* Main Content Area */}
+      {/* Main Content */}
       {loading ? (
-        <div className="p-12 text-center rounded-3xl liquid-glass">
-          <Loader2 className="w-8 h-8 text-brand-500 animate-spin mx-auto mb-3" />
+        <div className="neo-card p-12 text-center">
+          <Loader2 className="w-6 h-6 text-brand-500 animate-spin mx-auto mb-2" />
           <p className="text-xs text-slate-500 dark:text-slate-400">{t('common.loading')}</p>
         </div>
       ) : filteredAccounts.length === 0 ? (
-        <div className="p-12 text-center rounded-3xl liquid-glass space-y-4">
-          <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-brand-500/10 text-brand-500 ring-1 ring-brand-500/20">
-            <FolderTree className="w-6 h-6" />
-          </div>
-          <div>
-            <h3 className="text-base font-bold text-slate-900 dark:text-white">
-              {t('accounts.emptyTitle')}
-            </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto mt-1 leading-relaxed">
-              {t('accounts.emptySubtitle')}
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-            <button
-              onClick={handleSeedStandard}
-              disabled={isSeeding}
-              className="inline-flex items-center space-x-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-500 hover:to-indigo-500 text-white text-xs font-semibold shadow-md shadow-brand-500/20 transition-all press-bounce"
-            >
-              {isSeeding ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4 text-amber-300" />}
-              <span>{t('accounts.seedStandard')}</span>
-            </button>
-            <button
-              onClick={() => {
-                setEditingAccount(null);
-                setIsFormModalOpen(true);
-              }}
-              className="inline-flex items-center space-x-1.5 px-4 py-2.5 rounded-xl liquid-glass-subtle text-slate-700 dark:text-slate-300 text-xs font-semibold hover:bg-white/40 dark:hover:bg-white/10 press-bounce"
-            >
-              <Plus className="w-4 h-4" />
-              <span>{t('accounts.newAccount')}</span>
-            </button>
-          </div>
-        </div>
+        <EmptyAccountsState
+          onAction={() => openNewModal()}
+          secondaryActionLabel={isSeeding ? t('common.loading') : t('accounts.seedStandard')}
+          onSecondaryAction={handleSeedStandard}
+          secondaryDisabled={isSeeding}
+        />
+      ) : viewMode === 'shelves' ? (
+        <SubfolderShelfView
+          accounts={filteredAccounts}
+          currency={currency}
+          onEdit={openEditModal}
+          onAction={openActionModal}
+          onNewSubAccount={openNewModal}
+        />
       ) : (
-        <div className="liquid-glass rounded-3xl overflow-hidden shadow-lg border border-white/20 dark:border-white/10">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs">
-              <thead>
-                <tr className="border-b border-white/20 dark:border-white/10 bg-white/40 dark:bg-white/[0.03] text-slate-500 dark:text-slate-400 font-semibold uppercase tracking-wider backdrop-blur-sm">
-                  <th className="py-3.5 px-4">{t('accounts.code')}</th>
-                  <th className="py-3.5 px-4">{t('accounts.name')}</th>
-                  <th className="py-3.5 px-4">{t('accounts.type')}</th>
-                  <th className="py-3.5 px-4">{t('accounts.normalBalance')}</th>
-                  <th className="py-3.5 px-4 text-right">{t('accounts.currentBalance')}</th>
-                  <th className="py-3.5 px-4 text-center">{t('accounts.status')}</th>
-                  <th className="py-3.5 px-4 text-right">{t('common.actions')}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
-                {viewMode === 'grouped' ? (
-                  hierarchicalAccounts.map(({ account: parent, children }) => (
-                    <React.Fragment key={parent.id}>
-                      {/* Parent / Main Account Row */}
-                      <tr className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40 transition-colors group">
-                        <td className="py-3 px-4 font-mono font-bold text-slate-900 dark:text-white">
-                          {parent.code}
+        /* Master Ruled Compliance Register */
+        <div className="neo-card p-3 sm:p-5">
+          <div className="border-2 border-slate-300 dark:border-slate-700/80 rounded-2xl bg-[#fffef9] dark:bg-[#111726] overflow-hidden">
+            {/* Ruled Compliance Header */}
+            <div className="px-5 py-3.5 border-b-2 border-slate-400/80 dark:border-slate-600/80 bg-[#f6f4ea] dark:bg-slate-900/90 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="text-xs font-mono uppercase tracking-widest text-slate-500 dark:text-slate-400">
+                  E-ACCOUNTANT · {t('accounts.title')}
+                </p>
+                <h2 className="font-serif font-bold text-base text-slate-900 dark:text-white leading-snug mt-0.5">
+                  {t('accounts.sheetView')}
+                </h2>
+              </div>
+
+              <span className="font-mono text-xs font-bold text-slate-700 dark:text-slate-300">
+                {filteredAccounts.length} · 1000–5999
+              </span>
+            </div>
+
+            {/* Ruled Compliance Table */}
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-xs">
+                <thead>
+                  <tr className="border-b border-slate-300 dark:border-slate-700/80 text-xs font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400 bg-[#faf7ec] dark:bg-slate-900/50">
+                    <th className="py-2.5 px-3 text-left w-28 border-r border-slate-300 dark:border-slate-700/80">
+                      {t('accounts.type')}
+                    </th>
+                    <th className="py-2.5 px-3 text-left border-r border-slate-300 dark:border-slate-700/80">
+                      {t('common.account')}
+                    </th>
+                    <th className="py-2.5 px-3 text-center w-20 border-r border-slate-300 dark:border-slate-700/80">
+                      {t('accounts.code')}
+                    </th>
+                    <th className="py-2.5 px-3 text-right w-32 border-r border-slate-300 dark:border-slate-700/80">
+                      {t('journal.debitLabel')}
+                    </th>
+                    <th className="py-2.5 px-3 text-right w-32 border-r border-slate-300 dark:border-slate-700/80">
+                      {t('journal.creditLabel')}
+                    </th>
+                    <th className="py-2.5 px-3 text-center w-28">{t('common.actions')}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-sky-200/60 dark:divide-slate-800/90">
+                  {sheetRows.map(({ account: acc, isChild }) => {
+                    const isDebitNormal = acc.normalBalance === 'debit';
+                    const isArchived = acc.status === 'archived';
+                    const formattedBal = formatMoney(acc.currentBalance || 0, currency);
+
+                    return (
+                      <tr
+                        key={acc.id}
+                        className={`hover:bg-slate-100/60 dark:hover:bg-slate-800/35 transition-colors ${
+                          isArchived ? 'opacity-55' : ''
+                        }`}
+                      >
+                        <td className="py-2.5 px-3 border-r border-slate-300 dark:border-slate-700/80 font-mono text-xs uppercase text-slate-500 dark:text-slate-400">
+                          {t(ACCOUNT_TYPE_CONFIG[acc.type].labelKey as Parameters<typeof t>[0])}
                         </td>
-                        <td className="py-3 px-4 font-semibold text-slate-900 dark:text-white">
-                          <div className="flex items-center space-x-2">
-                            <span>{parent.name}</span>
-                            {children.length > 0 && (
-                              <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 font-normal">
-                                {children.length} sub-accounts
+
+                        <td
+                          className={`py-2.5 px-3 border-r border-slate-300 dark:border-slate-700/80 ${
+                            isChild ? 'pl-9' : ''
+                          }`}
+                        >
+                          <div className="flex items-baseline gap-1.5">
+                            {isChild && (
+                              <CornerDownRight className="w-3 h-3 text-slate-400 shrink-0 self-center" />
+                            )}
+                            <span className="font-serif font-bold text-[13px] text-slate-900 dark:text-white">
+                              {acc.name}
+                            </span>
+                            {isArchived && (
+                              <span className="font-mono text-xs text-amber-600 dark:text-amber-400 ml-1">
+                                [{t('common.archive')}]
                               </span>
                             )}
                           </div>
-                          {parent.description && (
-                            <p className="text-[11px] font-normal text-slate-400 mt-0.5 truncate max-w-sm">
-                              {parent.description}
+                          {acc.description && (
+                            <p className="font-serif italic text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
+                              ({acc.description})
                             </p>
                           )}
                         </td>
-                        <td className="py-3 px-4">
-                          <span className="capitalize font-medium text-slate-700 dark:text-slate-300">
-                            {t(ACCOUNT_TYPE_CONFIG[parent.type].labelKey as Parameters<typeof t>[0])}
-                          </span>
+
+                        <td className="py-2.5 px-3 border-r border-slate-300 dark:border-slate-700/80 text-center font-mono text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+                          {acc.code}
                         </td>
-                        <td className="py-3 px-4">
-                          <span
-                            className={`inline-flex px-2 py-0.5 rounded-full text-[11px] font-medium ${
-                              parent.normalBalance === 'debit'
-                                ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-200/50 dark:border-emerald-800/50'
-                                : 'bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300 border border-blue-200/50 dark:border-blue-800/50'
-                            }`}
-                          >
-                            {parent.normalBalance.toUpperCase()}
-                          </span>
+
+                        <td className="py-2.5 px-3 border-r border-slate-300 dark:border-slate-700/80 text-right font-mono tabular-nums font-semibold text-emerald-700 dark:text-emerald-400">
+                          {isDebitNormal ? formattedBal : ''}
                         </td>
-                        <td className="py-3 px-4 font-mono font-bold text-right text-slate-900 dark:text-white">
-                          ${parent.currentBalance.toFixed(2)}
+
+                        <td className="py-2.5 px-3 border-r border-slate-300 dark:border-slate-700/80 text-right font-mono tabular-nums font-semibold text-sky-600 dark:text-sky-400">
+                          {!isDebitNormal ? formattedBal : ''}
                         </td>
-                        <td className="py-3 px-4 text-center">
-                          <span
-                            className={`inline-flex px-2 py-0.5 rounded-full text-[11px] font-semibold ${
-                              parent.status === 'active'
-                                ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
-                                : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
-                            }`}
-                          >
-                            {parent.status === 'active' ? t('status.active') : t('status.archived')}
-                          </span>
-                        </td>
-                        <td className="py-3 px-4 text-right">
-                          <div className="flex items-center justify-end space-x-1">
+
+                        <td className="py-2.5 px-2 text-center">
+                          <div className="inline-flex items-center justify-center space-x-1">
                             <button
-                              onClick={() => openEditModal(parent)}
+                              type="button"
+                              onClick={() => openEditModal(acc)}
                               title={t('common.edit')}
-                              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800"
+                              aria-label={t('accounts.editAria').replace('{name}', acc.name)}
+                              className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-slate-500 hover:text-brand-600 dark:hover:text-brand-400 transition-colors"
                             >
                               <Edit2 className="w-3.5 h-3.5" />
                             </button>
-                            {parent.status === 'active' ? (
+                            {acc.status === 'active' ? (
                               <button
-                                onClick={() => openActionModal(parent, 'archive')}
+                                type="button"
+                                onClick={() => openActionModal(acc, 'archive')}
                                 title={t('common.archive')}
-                                className="p-1.5 rounded-lg text-slate-400 hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950"
+                                aria-label={t('accounts.archiveAria').replace('{name}', acc.name)}
+                                className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-slate-500 hover:text-amber-500 transition-colors"
                               >
                                 <Archive className="w-3.5 h-3.5" />
                               </button>
                             ) : (
                               <button
-                                onClick={() => openActionModal(parent, 'unarchive')}
+                                type="button"
+                                onClick={() => openActionModal(acc, 'unarchive')}
                                 title={t('common.unarchive')}
-                                className="p-1.5 rounded-lg text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950"
+                                aria-label={t('accounts.unarchiveAria').replace('{name}', acc.name)}
+                                className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-slate-500 hover:text-emerald-500 transition-colors"
                               >
                                 <RotateCcw className="w-3.5 h-3.5" />
                               </button>
                             )}
                             <button
-                              onClick={() => openActionModal(parent, 'delete')}
+                              type="button"
+                              onClick={() => openActionModal(acc, 'delete')}
                               title={t('common.delete')}
-                              className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950"
+                              aria-label={t('accounts.deleteAria').replace('{name}', acc.name)}
+                              className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-slate-500 hover:text-rose-500 transition-colors"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
                           </div>
                         </td>
                       </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
 
-                      {/* Sub-Accounts / Children Rows */}
-                      {children.map((child) => (
-                        <tr
-                          key={child.id}
-                          className="bg-slate-50/30 dark:bg-slate-900/40 hover:bg-slate-50/70 dark:hover:bg-slate-800/50 transition-colors"
-                        >
-                          <td className="py-2.5 px-4 font-mono text-slate-600 dark:text-slate-300 pl-8 flex items-center space-x-1.5">
-                            <CornerDownRight className="w-3 h-3 text-slate-400 shrink-0" />
-                            <span>{child.code}</span>
-                          </td>
-                          <td className="py-2.5 px-4 text-slate-800 dark:text-slate-200 pl-6">
-                            <span className="font-medium">{child.name}</span>
-                            {child.description && (
-                              <p className="text-[11px] text-slate-400 truncate max-w-sm">
-                                {child.description}
-                              </p>
-                            )}
-                          </td>
-                          <td className="py-2.5 px-4 capitalize text-slate-500 dark:text-slate-400">
-                            {t(ACCOUNT_TYPE_CONFIG[child.type].labelKey as Parameters<typeof t>[0])}
-                          </td>
-                          <td className="py-2.5 px-4">
-                            <span
-                              className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-medium ${
-                                child.normalBalance === 'debit'
-                                  ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
-                                  : 'bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300'
-                              }`}
-                            >
-                              {child.normalBalance.toUpperCase()}
-                            </span>
-                          </td>
-                          <td className="py-2.5 px-4 font-mono font-medium text-right text-slate-800 dark:text-slate-200">
-                            ${child.currentBalance.toFixed(2)}
-                          </td>
-                          <td className="py-2.5 px-4 text-center">
-                            <span
-                              className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-semibold ${
-                                child.status === 'active'
-                                  ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
-                                  : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
-                              }`}
-                            >
-                              {child.status === 'active' ? t('status.active') : t('status.archived')}
-                            </span>
-                          </td>
-                          <td className="py-2.5 px-4 text-right">
-                            <div className="flex items-center justify-end space-x-1">
-                              <button
-                                onClick={() => openEditModal(child)}
-                                className="p-1 rounded text-slate-400 hover:text-slate-900 dark:hover:text-white"
-                              >
-                                <Edit2 className="w-3.5 h-3.5" />
-                              </button>
-                              {child.status === 'active' ? (
-                                <button
-                                  onClick={() => openActionModal(child, 'archive')}
-                                  className="p-1 rounded text-slate-400 hover:text-amber-600"
-                                >
-                                  <Archive className="w-3.5 h-3.5" />
-                                </button>
-                              ) : (
-                                <button
-                                  onClick={() => openActionModal(child, 'unarchive')}
-                                  className="p-1 rounded text-slate-400 hover:text-emerald-600"
-                                >
-                                  <RotateCcw className="w-3.5 h-3.5" />
-                                </button>
-                              )}
-                              <button
-                                onClick={() => openActionModal(child, 'delete')}
-                                className="p-1 rounded text-slate-400 hover:text-red-600"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
-                    </React.Fragment>
-                  ))
-                ) : (
-                  // Flat View
-                  filteredAccounts.map((acc) => (
-                    <tr key={acc.id} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40 transition-colors">
-                      <td className="py-3 px-4 font-mono font-bold text-slate-900 dark:text-white">
-                        {acc.code}
-                      </td>
-                      <td className="py-3 px-4 font-semibold text-slate-900 dark:text-white">
-                        {acc.name}
-                        {acc.description && (
-                          <p className="text-[11px] font-normal text-slate-400 mt-0.5 truncate max-w-sm">
-                            {acc.description}
-                          </p>
-                        )}
-                      </td>
-                      <td className="py-3 px-4 capitalize text-slate-700 dark:text-slate-300">
-                        {t(ACCOUNT_TYPE_CONFIG[acc.type].labelKey as Parameters<typeof t>[0])}
-                      </td>
-                      <td className="py-3 px-4">
-                        <span
-                          className={`inline-flex px-2 py-0.5 rounded-full text-[11px] font-medium ${
-                            acc.normalBalance === 'debit'
-                              ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
-                              : 'bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300'
-                          }`}
-                        >
-                          {acc.normalBalance.toUpperCase()}
-                        </span>
-                      </td>
-                      <td className="py-3 px-4 font-mono font-bold text-right text-slate-900 dark:text-white">
-                        ${acc.currentBalance.toFixed(2)}
-                      </td>
-                      <td className="py-3 px-4 text-center">
-                        <span
-                          className={`inline-flex px-2 py-0.5 rounded-full text-[11px] font-semibold ${
-                            acc.status === 'active'
-                              ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
-                              : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
-                          }`}
-                        >
-                          {acc.status === 'active' ? t('status.active') : t('status.archived')}
-                        </span>
-                      </td>
-                      <td className="py-3 px-4 text-right">
-                        <div className="flex items-center justify-end space-x-1">
-                          <button
-                            onClick={() => openEditModal(acc)}
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-900 dark:hover:text-white"
-                          >
-                            <Edit2 className="w-3.5 h-3.5" />
-                          </button>
-                          {acc.status === 'active' ? (
-                            <button
-                              onClick={() => openActionModal(acc, 'archive')}
-                              className="p-1.5 rounded-lg text-slate-400 hover:text-amber-600"
-                            >
-                              <Archive className="w-3.5 h-3.5" />
-                            </button>
-                          ) : (
-                            <button
-                              onClick={() => openActionModal(acc, 'unarchive')}
-                              className="p-1.5 rounded-lg text-slate-400 hover:text-emerald-600"
-                            >
-                              <RotateCcw className="w-3.5 h-3.5" />
-                            </button>
-                          )}
-                          <button
-                            onClick={() => openActionModal(acc, 'delete')}
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-red-600"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
+            {/* Ruled Carried Forward Footer */}
+            <div className="px-5 py-2.5 bg-[#f6f4ea] dark:bg-slate-900/90 border-t-2 border-slate-400/80 dark:border-slate-600/80 flex flex-wrap justify-between gap-2 text-xs font-mono font-bold">
+              <span className="text-slate-600 dark:text-slate-300">
+                {t('common.total')}
+              </span>
+              <span className="tabular-nums text-slate-900 dark:text-white">
+                {t('journal.debitLabel')} {formatMoney(registerTotals.debit, currency)} · {t('journal.creditLabel')} {formatMoney(registerTotals.credit, currency)}
+              </span>
+            </div>
           </div>
         </div>
       )}
@@ -678,6 +554,7 @@ export const AccountsPage: React.FC = () => {
         onSave={handleSaveAccount}
         editingAccount={editingAccount}
         existingAccounts={accounts}
+        defaultType={presetType}
       />
 
       {/* Account Action (Archive / Unarchive / Delete) Modal */}

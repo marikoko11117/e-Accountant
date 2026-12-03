@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Archive, Trash2, Loader2, ShieldAlert } from 'lucide-react';
 import { Account } from '../../types/account';
 import { useLanguage } from '../../context/LanguageContext';
+import { Modal } from '../common/Modal';
 
 interface AccountActionModalProps {
   isOpen: boolean;
@@ -46,14 +47,20 @@ export const AccountActionModal: React.FC<AccountActionModalProps> = ({
   // If attempting to delete but has transactions -> Double-entry safety gate
   if (actionType === 'delete' && hasTransactions) {
     return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-md animate-in fade-in duration-150">
-        <div className="relative w-full max-w-md liquid-glass-elevated rounded-3xl shadow-2xl border border-red-500/30 p-6 overflow-hidden">
+      <Modal
+        isOpen={isOpen}
+        onClose={onClose}
+        titleId="account-action-modal-title"
+        backdropClassName="bg-black/60 backdrop-blur-md animate-in fade-in duration-150"
+        panelClassName="w-full max-w-md"
+      >
+        <div className="relative w-full liquid-glass-elevated rounded-3xl shadow-2xl border border-red-500/30 p-6 overflow-hidden">
           <div className="flex items-start space-x-3.5 mb-4">
             <div className="p-3 rounded-2xl bg-red-500/15 text-red-500 shrink-0 ring-1 ring-red-500/30">
               <ShieldAlert className="w-6 h-6" />
             </div>
             <div>
-              <h3 className="text-base font-bold text-slate-900 dark:text-white">
+              <h3 id="account-action-modal-title" className="text-base font-bold text-slate-900 dark:text-white">
                 {t('accounts.deleteBlocked')}
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
@@ -68,6 +75,7 @@ export const AccountActionModal: React.FC<AccountActionModalProps> = ({
 
           <div className="flex items-center justify-end space-x-2">
             <button
+              type="button"
               onClick={onClose}
               className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-white/40 dark:hover:bg-white/10 transition-colors press-bounce"
             >
@@ -75,6 +83,7 @@ export const AccountActionModal: React.FC<AccountActionModalProps> = ({
             </button>
             {onSwitchToArchive && (
               <button
+                type="button"
                 onClick={onSwitchToArchive}
                 className="inline-flex items-center space-x-1.5 px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold shadow-md shadow-amber-600/20 press-bounce"
               >
@@ -84,13 +93,19 @@ export const AccountActionModal: React.FC<AccountActionModalProps> = ({
             )}
           </div>
         </div>
-      </div>
+      </Modal>
     );
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-md animate-in fade-in duration-150">
-      <div className="relative w-full max-w-md liquid-glass-elevated rounded-3xl shadow-2xl border border-white/20 dark:border-white/10 p-6 overflow-hidden">
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      titleId="account-action-modal-title"
+      backdropClassName="bg-black/60 backdrop-blur-md animate-in fade-in duration-150"
+      panelClassName="w-full max-w-md"
+    >
+      <div className="relative w-full liquid-glass-elevated rounded-3xl shadow-2xl border border-white/20 dark:border-white/10 p-6 overflow-hidden">
         <div className="flex items-start space-x-3.5 mb-4">
           <div
             className={`p-3 rounded-2xl shrink-0 ${
@@ -102,7 +117,7 @@ export const AccountActionModal: React.FC<AccountActionModalProps> = ({
             {actionType === 'delete' ? <Trash2 className="w-6 h-6" /> : <Archive className="w-6 h-6" />}
           </div>
           <div>
-            <h3 className="text-base font-bold text-slate-900 dark:text-white">
+            <h3 id="account-action-modal-title" className="text-base font-bold text-slate-900 dark:text-white">
               {actionType === 'delete'
                 ? 'Delete Account'
                 : actionType === 'archive'
@@ -152,6 +167,6 @@ export const AccountActionModal: React.FC<AccountActionModalProps> = ({
           </button>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 };

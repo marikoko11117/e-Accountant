@@ -2,53 +2,59 @@ import React from 'react';
 import { useTheme } from '../../context/ThemeContext';
 
 export const CosmicNebula: React.FC = () => {
-  const { isDark } = useTheme();
+  const { appearance, isDark, effectsActive } = useTheme();
+  const isAmber = appearance.preset === 'neomorph-amber';
 
   return (
     <div className="fixed inset-0 pointer-events-none -z-10 overflow-hidden">
-      {/* Base background color */}
+      {/* Matte neomorphic base canvas */}
       <div
-        className={`absolute inset-0 transition-colors duration-500 ${
-          isDark
-            ? 'bg-[#060714] bg-gradient-to-br from-[#060714] via-[#090d24] to-[#04050e]'
-            : 'bg-slate-50 bg-gradient-to-br from-slate-50 via-indigo-50/30 to-slate-100'
-        }`}
-      />
-
-      {/* Nebula glowing color fields */}
-      <div
-        className={`absolute -top-[15%] -left-[10%] w-[55vw] h-[55vw] rounded-full blur-[140px] transition-opacity duration-700 pointer-events-none ${
-          isDark
-            ? 'opacity-35 mix-blend-screen bg-[radial-gradient(circle,rgba(99,102,241,0.5)_0%,rgba(79,70,229,0.15)_50%,transparent_70%)]'
-            : 'opacity-20 bg-[radial-gradient(circle,rgba(99,102,241,0.3)_0%,transparent_70%)]'
-        }`}
-      />
-      <div
-        className={`absolute top-[20%] -right-[15%] w-[50vw] h-[50vw] rounded-full blur-[150px] transition-opacity duration-700 pointer-events-none ${
-          isDark
-            ? 'opacity-30 mix-blend-screen bg-[radial-gradient(circle,rgba(168,85,247,0.4)_0%,rgba(139,92,246,0.1)_50%,transparent_70%)]'
-            : 'opacity-15 bg-[radial-gradient(circle,rgba(168,85,247,0.25)_0%,transparent_70%)]'
-        }`}
-      />
-      <div
-        className={`absolute -bottom-[20%] left-[25%] w-[60vw] h-[60vw] rounded-full blur-[160px] transition-opacity duration-700 pointer-events-none ${
-          isDark
-            ? 'opacity-25 mix-blend-screen bg-[radial-gradient(circle,rgba(20,184,166,0.35)_0%,rgba(6,182,212,0.1)_50%,transparent_70%)]'
-            : 'opacity-15 bg-[radial-gradient(circle,rgba(20,184,166,0.2)_0%,transparent_70%)]'
-        }`}
-      />
-
-      {/* Subtle fine geometric grid */}
-      <div
-        className={`absolute inset-0 transition-opacity duration-500 ${
-          isDark ? 'opacity-[0.03]' : 'opacity-[0.02]'
-        }`}
+        className="absolute inset-0 transition-colors duration-300"
         style={{
-          backgroundImage:
-            'linear-gradient(rgba(255, 255, 255, 0.4) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, 0.4) 1px, transparent 1px)',
-          backgroundSize: '48px 48px',
+          backgroundColor: 'var(--neo-bg, #f4f6fa)',
         }}
       />
+
+      {/* Decorative architectural geometric facets (omitted when background effects are disabled or reduced motion is active) */}
+      {effectsActive && (
+        <svg
+          viewBox="0 0 1440 900"
+          preserveAspectRatio="xMidYMid slice"
+          className="absolute inset-0 w-full h-full"
+          aria-hidden="true"
+        >
+          <defs>
+            <filter id="neoFacetShadow" x="-15%" y="-15%" width="130%" height="130%">
+              <feDropShadow
+                dx="14"
+                dy="18"
+                stdDeviation="24"
+                floodColor={isDark ? '#060110' : isAmber ? '#9c4c00' : '#b7c2d6'}
+                floodOpacity={isDark ? '0.45' : isAmber ? '0.18' : '0.22'}
+              />
+            </filter>
+          </defs>
+
+          <polygon
+            points="-40,180 420,-40 240,420"
+            fill={isDark ? '#1e0d42' : isAmber ? '#f99a28' : '#ffffff'}
+            fillOpacity={isDark ? '0.55' : isAmber ? '0.28' : '0.68'}
+            filter="url(#neoFacetShadow)"
+          />
+          <polygon
+            points="1520,120 980,460 1500,820"
+            fill={isDark ? '#23104c' : isAmber ? '#ffaa3b' : '#ffffff'}
+            fillOpacity={isDark ? '0.42' : isAmber ? '0.22' : '0.62'}
+            filter="url(#neoFacetShadow)"
+          />
+          <polygon
+            points="260,940 760,560 980,940"
+            fill={isDark ? '#1b0b3b' : isAmber ? '#e8800c' : '#fcfdff'}
+            fillOpacity={isDark ? '0.48' : isAmber ? '0.24' : '0.58'}
+            filter="url(#neoFacetShadow)"
+          />
+        </svg>
+      )}
     </div>
   );
 };

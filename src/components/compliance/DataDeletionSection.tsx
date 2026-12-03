@@ -2,9 +2,24 @@ import React, { useState } from 'react';
 import { Trash2, AlertTriangle, CheckCircle2, Loader2, Download, ShieldAlert } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { BUSINESS_DETAILS } from '../../config/businessCompliance';
+import { buildLocalWorkspaceBackup } from '../../config/demoMode';
+import { todayLocalISO } from '../../utils/dates';
+
+const LOCAL_STORE_PREFIXES = [
+  'e_accountant_entities_',
+  'e_accountant_books_',
+  'e_accountant_coa_rules_',
+  'e_accountant_page_layouts_',
+  'e_accountant_accounts_',
+  'e_accountant_journal_',
+  'e_accountant_receipts_',
+  'e_accountant_statement_',
+  'e_accountant_recurring_',
+  'e_accountant_period_locks_',
+];
 
 export const DataDeletionSection: React.FC = () => {
-  const { user, signOut } = useAuth();
+  const { user, deleteLocalProfile, signOut } = useAuth();
   const [confirmPhrase, setConfirmPhrase] = useState('');
   const [isDeleting, setIsDeleting] = useState(false);
   const [deletionSuccess, setDeletionSuccess] = useState(false);
@@ -14,24 +29,25 @@ export const DataDeletionSection: React.FC = () => {
 
   const handleExportData = () => {
     if (!user) return;
-    const uid = user.uid;
+    const backup = buildLocalWorkspaceBackup(
+      user.uid,
+      user.displayName || user.email || 'Local Practitioner'
+    );
     const exportData = {
+      ...backup,
       user: { uid: user.uid, email: user.email, displayName: user.displayName },
-      accounts: localStorage.getItem(`e_accountant_accounts_${uid}`) ? JSON.parse(localStorage.getItem(`e_accountant_accounts_${uid}`)!) : [],
-      journalEntries: localStorage.getItem(`e_accountant_journal_${uid}`) ? JSON.parse(localStorage.getItem(`e_accountant_journal_${uid}`)!) : [],
       preferences: {
         theme: localStorage.getItem('e_accountant_theme'),
         lang: localStorage.getItem('e_accountant_lang'),
         cookieConsent: localStorage.getItem('e_accountant_cookie_consent'),
       },
-      exportedAt: new Date().toISOString(),
     };
 
     const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `e-accountant-data-export-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `e-accountant-data-export-${todayLocalISO()}.json`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -43,20 +59,19 @@ export const DataDeletionSection: React.FC = () => {
 
     try {
       const uid = user.uid;
-      // 1. Purge all local user storage
-      localStorage.removeItem(`e_accountant_accounts_${uid}`);
-      localStorage.removeItem(`e_accountant_journal_${uid}`);
+      LOCAL_STORE_PREFIXES.forEach((prefix) => {
+        localStorage.removeItem(`${prefix}${uid}`);
+      });
       localStorage.removeItem('e_accountant_demo_user');
       localStorage.removeItem('e_accountant_wizard_done');
+      deleteLocalProfile(uid);
 
-      // 2. Simulated / Firestore server-side deletion ticket
-      // In production with live Firestore, this triggers cloud function or batch delete
-      await new Promise((r) => setTimeout(r, 800));
+      await new Promise((r) => setTimeout(r, 400));
 
       setDeletionSuccess(true);
       setTimeout(async () => {
         await signOut();
-      }, 2000);
+      }, 1200);
     } catch (err: unknown) {
       setErrorMessage(err instanceof Error ? err.message : 'Failed to delete user records');
     } finally {

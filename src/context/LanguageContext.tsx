@@ -22,6 +22,16 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     document.documentElement.lang = language === 'zh' ? 'zh-CN' : 'en';
   }, [language]);
 
+  useEffect(() => {
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key === 'e_accountant_lang' && event.newValue) {
+        setLanguageState(event.newValue === 'zh' ? 'zh' : 'en');
+      }
+    };
+    window.addEventListener('storage', handleStorage);
+    return () => window.removeEventListener('storage', handleStorage);
+  }, []);
+
   const setLanguage = (lang: Language) => {
     setLanguageState(lang);
   };

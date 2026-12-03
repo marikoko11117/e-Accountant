@@ -1,43 +1,81 @@
-import { initializeApp, getApps, getApp, FirebaseApp } from 'firebase/app';
-import { getAuth, Auth } from 'firebase/auth';
-import { getFirestore, Firestore } from 'firebase/firestore';
-import { getStorage, FirebaseStorage } from 'firebase/storage';
-import { getFunctions, Functions } from 'firebase/functions';
+import type { FirebaseApp } from 'firebase/app';
+import type { Auth } from 'firebase/auth';
+import type { Firestore } from 'firebase/firestore';
+import type { FirebaseStorage } from 'firebase/storage';
+import type { Functions } from 'firebase/functions';
 
-// Retrieve Firebase credentials from Vite environment
-const firebaseConfig = {
-  apiKey: import.meta.env.VITE_FIREBASE_API_KEY || '',
-  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || '',
-  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || '',
-  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || '',
-  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID || '',
-  appId: import.meta.env.VITE_FIREBASE_APP_ID || '',
-  measurementId: import.meta.env.VITE_FIREBASE_MEASUREMENT_ID || '',
-};
-
-export const isFirebaseConfigured = Boolean(
-  firebaseConfig.apiKey &&
-  firebaseConfig.apiKey !== 'your_api_key_here' &&
-  firebaseConfig.projectId &&
-  firebaseConfig.projectId !== 'your-project-id'
-);
-
-let app: FirebaseApp | null = null;
-let auth: Auth | null = null;
-let db: Firestore | null = null;
-let storage: FirebaseStorage | null = null;
-let functions: Functions | null = null;
-
-try {
-  if (isFirebaseConfigured) {
-    app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
-    auth = getAuth(app);
-    db = getFirestore(app);
-    storage = getStorage(app);
-    functions = getFunctions(app);
-  }
-} catch (error) {
-  console.warn('Firebase initialization notice:', error);
+export enum OperationType {
+  CREATE = 'create',
+  UPDATE = 'update',
+  DELETE = 'delete',
+  LIST = 'list',
+  GET = 'get',
+  WRITE = 'write',
 }
 
-export { app, auth, db, storage, functions };
+export interface FirestoreErrorInfo {
+  error: string;
+  operationType: OperationType;
+  path: string | null;
+  authInfo: {
+    userId?: string | null;
+    email?: string | null;
+    emailVerified?: boolean | null;
+    isAnonymous?: boolean | null;
+    tenantId?: string | null;
+    providerInfo?: {
+      providerId?: string | null;
+      email?: string | null;
+    }[];
+  };
+}
+
+// Local-only mode: zero Firebase API keys or cloud project secrets are embedded in client bundles.
+export const FIREBASE_RUNTIME_SUMMARY = {
+  projectId: 'local-on-device',
+  firestoreDatabaseId: 'device-local-vault',
+  authDomain: 'local-device',
+  webAppId: 'local-only',
+  androidPackageId: 'com.eaccountant.app',
+};
+
+export const isFirebaseConfigured = false;
+
+const app: FirebaseApp | null = null;
+const auth: Auth | null = null;
+const db: Firestore | null = null;
+const storage: FirebaseStorage | null = null;
+const functions: Functions | null = null;
+const offlinePersistenceEnabled = false;
+const authPersistenceMode: 'indexedDB' | 'localStorage' | 'memory' = 'localStorage';
+
+export async function ensureAuthPersistence(): Promise<'indexedDB' | 'localStorage' | 'memory'> {
+  return authPersistenceMode;
+}
+
+export function handleFirestoreError(
+  error: unknown,
+  operationType: OperationType,
+  path: string | null
+): never {
+  const errInfo: FirestoreErrorInfo = {
+    error: error instanceof Error ? error.message : String(error),
+    authInfo: {
+      userId: null,
+      email: null,
+      emailVerified: null,
+      isAnonymous: null,
+      tenantId: null,
+      providerInfo: [],
+    },
+    operationType,
+    path,
+  };
+  throw new Error(JSON.stringify(errInfo));
+}
+
+export async function testFirestoreConnection(): Promise<boolean> {
+  return false;
+}
+
+export { app, auth, db, storage, functions, offlinePersistenceEnabled, authPersistenceMode };

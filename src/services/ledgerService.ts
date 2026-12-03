@@ -1,6 +1,7 @@
-import { JournalLine } from '../types/journal';
+import { JournalEntry, JournalLine } from '../types/journal';
 import { Account } from '../types/account';
 import { getJournalEntriesForAccount } from './journalService';
+import { toCents, fromCents } from '../utils/money';
 
 export interface LedgerLine {
   entryId: string;
@@ -23,7 +24,7 @@ export interface LedgerSummary {
 }
 
 /**
- * Calculate running balance for a sequence of ledger lines,
+ * Calculate running balance for a sequence of ledger lines using integer-cent math,
  * applying normal balance rules.
  * - Debit-normal: opening + debits - credits
  * - Credit-normal: opening + credits - debits
@@ -34,38 +35,68 @@ export function calculateRunningBalance(
   openingBalance = 0
 ): number[] {
   const balances: number[] = [];
-  let running = openingBalance;
+  let runningCents = toCents(openingBalance);
   for (const line of lines) {
+    const debitCents = toCents(line.debit);
+    const creditCents = toCents(line.credit);
     if (account.normalBalance === 'debit') {
-      running += (line.debit || 0) - (line.credit || 0);
+      runningCents += debitCents - creditCents;
     } else {
-      running += (line.credit || 0) - (line.debit || 0);
+      runningCents += creditCents - debitCents;
     }
-    balances.push(Math.round(running * 100) / 100);
+    balances.push(fromCents(runningCents));
   }
   return balances;
 }
 
 /**
  * Build the full ledger view for a specific account with running balances.
+ * Accepts optional preloadedEntries to reuse cached session data.
  */
 export async function getLedgerForAccount(
   userId: string,
   account: Account,
   dateFrom?: string,
   dateTo?: string,
-  isDemo = false
+  isDemo = false,
+  preloadedEntries?: JournalEntry[]
 ): Promise<LedgerSummary> {
-  const entries = await getJournalEntriesForAccount(userId, account.id, dateFrom, dateTo, isDemo);
+  // Fetch all posted entries affecting this account so we can accurately compute opening balance prior to dateFrom
+  const allAccountEntries = await getJournalEntriesForAccount(
+    userId,
+    account.id,
+    undefined,
+    undefined,
+    isDemo,
+    preloadedEntries
+  );
 
-  // Sort entries chronologically ascending for running balance
-  const sortedEntries = [...entries].sort((a, b) => {
+  let openingCents = 0;
+  const entriesInRange: JournalEntry[] = [];
+
+  for (const entry of allAccountEntries) {
+    const entryDate = typeof entry.entryDate === 'string' ? entry.entryDate : '';
+    if (dateFrom && entryDate < dateFrom) {
+      for (const line of entry.lines || []) {
+        if (line.accountId !== account.id) continue;
+        const dr = toCents(line.debit);
+        const cr = toCents(line.credit);
+        openingCents += account.normalBalance === 'debit' ? dr - cr : cr - dr;
+      }
+      continue;
+    }
+    if (dateTo && entryDate > dateTo) {
+      continue;
+    }
+    entriesInRange.push(entry);
+  }
+
+  const sortedEntries = [...entriesInRange].sort((a, b) => {
     const da = typeof a.entryDate === 'string' ? a.entryDate : '';
     const db2 = typeof b.entryDate === 'string' ? b.entryDate : '';
-    return da.localeCompare(db2);
+    return da.localeCompare(db2) || (a.entryNumber || '').localeCompare(b.entryNumber || '');
   });
 
-  // Collect the lines for this account from each entry
   const rawLines: Array<{
     entryId: string;
     entryNumber: string;
@@ -86,15 +117,14 @@ export async function getLedgerForAccount(
           entryDate: entry.entryDate,
           description: entry.description,
           lineDescription: line.lineDescription,
-          debit: line.debit,
-          credit: line.credit,
+          debit: fromCents(toCents(line.debit)),
+          credit: fromCents(toCents(line.credit)),
         });
       }
     }
   }
 
-  // Compute running balances
-  const openingBalance = 0; // Could be computed from pre-period entries in a future enhancement
+  const openingBalance = fromCents(openingCents);
   const runningBalances = calculateRunningBalance(account, rawLines, openingBalance);
 
   const ledgerLines: LedgerLine[] = rawLines.map((raw, i) => ({
@@ -102,26 +132,23 @@ export async function getLedgerForAccount(
     runningBalance: runningBalances[i],
   }));
 
-  const totalDebits = ledgerLines.reduce((sum, l) => sum + l.debit, 0);
-  const totalCredits = ledgerLines.reduce((sum, l) => sum + l.credit, 0);
-  const closingBalance = ledgerLines.length > 0
-    ? ledgerLines[ledgerLines.length - 1].runningBalance
-    : openingBalance;
+  const totalDebitsCents = ledgerLines.reduce((sum, l) => sum + toCents(l.debit), 0);
+  const totalCreditsCents = ledgerLines.reduce((sum, l) => sum + toCents(l.credit), 0);
+  const closingBalance =
+    ledgerLines.length > 0
+      ? ledgerLines[ledgerLines.length - 1].runningBalance
+      : openingBalance;
 
   return {
     account,
     lines: ledgerLines,
     openingBalance,
-    totalDebits: Math.round(totalDebits * 100) / 100,
-    totalCredits: Math.round(totalCredits * 100) / 100,
-    closingBalance: Math.round(closingBalance * 100) / 100,
+    totalDebits: fromCents(totalDebitsCents),
+    totalCredits: fromCents(totalCreditsCents),
+    closingBalance: fromCents(toCents(closingBalance)),
   };
 }
 
-/**
- * Build a trial balance from all accounts and their current balances.
- * Returns accounts grouped and summed, proving Σ Debit balances = Σ Credit balances.
- */
 export interface TrialBalanceLine {
   accountId: string;
   accountCode: string;
@@ -138,44 +165,39 @@ export function buildTrialBalance(accounts: Account[]): {
   isBalanced: boolean;
 } {
   const lines: TrialBalanceLine[] = accounts
-    .filter((acc) => acc.currentBalance !== 0 || acc.status === 'active')
+    .filter((acc) => toCents(acc.currentBalance) !== 0 || acc.status === 'active')
     .map((acc) => {
-      const balance = acc.currentBalance;
-      // Positive balance in normal direction = debit for debit-normal, credit for credit-normal
-      let debitBalance = 0;
-      let creditBalance = 0;
+      const balanceCents = toCents(acc.currentBalance);
+      let debitCents = 0;
+      let creditCents = 0;
       if (acc.normalBalance === 'debit') {
-        if (balance >= 0) debitBalance = balance;
-        else creditBalance = Math.abs(balance);
+        if (balanceCents >= 0) debitCents = balanceCents;
+        else creditCents = Math.abs(balanceCents);
       } else {
-        if (balance >= 0) creditBalance = balance;
-        else debitBalance = Math.abs(balance);
+        if (balanceCents >= 0) creditCents = balanceCents;
+        else debitCents = Math.abs(balanceCents);
       }
       return {
         accountId: acc.id,
         accountCode: acc.code,
         accountName: acc.name,
         accountType: acc.type,
-        debitBalance: Math.round(debitBalance * 100) / 100,
-        creditBalance: Math.round(creditBalance * 100) / 100,
+        debitBalance: fromCents(debitCents),
+        creditBalance: fromCents(creditCents),
       };
     });
 
-  const totalDebits = lines.reduce((sum, l) => sum + l.debitBalance, 0);
-  const totalCredits = lines.reduce((sum, l) => sum + l.creditBalance, 0);
+  const totalDebitsCents = lines.reduce((sum, l) => sum + toCents(l.debitBalance), 0);
+  const totalCreditsCents = lines.reduce((sum, l) => sum + toCents(l.creditBalance), 0);
 
   return {
     lines,
-    totalDebits: Math.round(totalDebits * 100) / 100,
-    totalCredits: Math.round(totalCredits * 100) / 100,
-    isBalanced: Math.abs(totalDebits - totalCredits) < 0.01,
+    totalDebits: fromCents(totalDebitsCents),
+    totalCredits: fromCents(totalCreditsCents),
+    isBalanced: totalDebitsCents === totalCreditsCents,
   };
 }
 
-/**
- * Fetch journal entries for a specific account for export or display.
- * Re-exported for convenient use in LedgerPage.
- */
 export { getJournalEntriesForAccount };
 
 /**

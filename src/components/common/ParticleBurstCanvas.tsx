@@ -20,8 +20,14 @@ export const ParticleBurstCanvas: React.FC<ParticleBurstCanvasProps> = ({
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
+  const reducedMotion =
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const disabled = performanceMode || reducedMotion;
+
   useEffect(() => {
-    if (performanceMode || bursts.length === 0) return;
+    if (disabled || bursts.length === 0) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
@@ -108,14 +114,14 @@ export const ParticleBurstCanvas: React.FC<ParticleBurstCanvasProps> = ({
     return () => {
       cancelAnimationFrame(animationId);
     };
-  }, [bursts, onClearBurst, performanceMode]);
+  }, [bursts, onClearBurst, disabled]);
 
-  if (performanceMode || bursts.length === 0) return null;
+  if (disabled || bursts.length === 0) return null;
 
   return (
     <canvas
       ref={canvasRef}
-      className="fixed inset-0 pointer-events-none z-50 w-full h-full"
+      className="fixed inset-0 pointer-events-none z-toast w-full h-full"
     />
   );
 };
