@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   Calculator,
@@ -13,23 +13,55 @@ import {
   User,
   KeyRound,
   CheckCircle2,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useTheme } from '../context/ThemeContext';
 import { LegalModal, PolicyTab } from '../components/compliance/LegalModal';
 import { CosmicNebula } from '../components/common/CosmicNebula';
+import { isDemoModeEnabled } from '../config/demoMode';
+import { formatAuthError } from '../utils/authErrors';
+
+function evaluatePasswordStrength(pw: string): {
+  score: 0 | 1 | 2 | 3 | 4;
+  labelKey: 'auth.strengthWeak' | 'auth.strengthFair' | 'auth.strengthGood' | 'auth.strengthStrong';
+  barColor: string;
+} {
+  let pts = 0;
+  if (pw.length >= 10) pts += 1;
+  if (pw.length >= 14) pts += 1;
+  if (/[a-z]/.test(pw) && /[A-Z]/.test(pw)) pts += 1;
+  if (/\d/.test(pw) && /[^A-Za-z0-9]/.test(pw)) pts += 1;
+  else if (/\d/.test(pw) || /[^A-Za-z0-9]/.test(pw)) pts += 0.5;
+
+  if (pw.length < 10 || pts < 1.5) {
+    return { score: 1, labelKey: 'auth.strengthWeak', barColor: 'bg-rose-500' };
+  }
+  if (pts < 2.5) {
+    return { score: 2, labelKey: 'auth.strengthFair', barColor: 'bg-amber-500' };
+  }
+  if (pts < 3.5) {
+    return { score: 3, labelKey: 'auth.strengthGood', barColor: 'bg-sky-500' };
+  }
+  return { score: 4, labelKey: 'auth.strengthStrong', barColor: 'bg-emerald-500' };
+}
 
 export const RegisterPage: React.FC = () => {
-  const { user, loading, isDemo, createLocalAccount, signInAsDemo } = useAuth();
+  const { user, loading, isDemo, isLocalOnly, signUp, signInAsDemo } = useAuth();
   const { t, language, setLanguage } = useLanguage();
   const { isDark, toggleTheme } = useTheme();
   const navigate = useNavigate();
+
+  const demoAllowed = isDemoModeEnabled();
 
   const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [quickPin, setQuickPin] = useState('');
   const [consentTerms, setConsentTerms] = useState(false);
   const [consentAge, setConsentAge] = useState(false);
@@ -37,6 +69,8 @@ export const RegisterPage: React.FC = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [legalModalOpen, setLegalModalOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<PolicyTab>('terms');
+
+  const strength = useMemo(() => evaluatePasswordStrength(password), [password]);
 
   useEffect(() => {
     if (!loading && user && !isDemo) {
@@ -50,6 +84,7 @@ export const RegisterPage: React.FC = () => {
   };
 
   const handleDemoTester = () => {
+    if (!demoAllowed) return;
     signInAsDemo();
     navigate('/shelf', { replace: true });
   };
@@ -58,8 +93,8 @@ export const RegisterPage: React.FC = () => {
     e.preventDefault();
     setError(null);
 
-    if (password.length < 4) {
-      setError('Passcode must be at least 4 characters.');
+    if (password.length < 10) {
+      setError(t('auth.passwordTooShort'));
       return;
     }
 
@@ -68,13 +103,13 @@ export const RegisterPage: React.FC = () => {
       return;
     }
 
-    if (quickPin && !/^\d{4}$/.test(quickPin)) {
+    if (isLocalOnly && quickPin && !/^\d{4}$/.test(quickPin)) {
       setError('Quick unlock PIN must be exactly 4 numeric digits.');
       return;
     }
 
     if (!consentTerms) {
-      setError('You must accept the Terms of Service and Privacy Policy to create a local account.');
+      setError('You must accept the Terms of Service and Privacy Policy to create an account.');
       return;
     }
 
@@ -85,16 +120,15 @@ export const RegisterPage: React.FC = () => {
 
     try {
       setIsSubmitting(true);
-      await createLocalAccount({
-        displayName: displayName.trim() || email.split('@')[0] || 'Practitioner',
-        email,
+      await signUp(
+        email.trim(),
         password,
-        pin: quickPin || undefined,
-      });
+        displayName.trim() || email.split('@')[0] || 'User',
+        isLocalOnly && quickPin ? quickPin : undefined
+      );
       navigate('/shelf', { replace: true });
     } catch (err: unknown) {
-      const errorMsg = err instanceof Error ? err.message : 'Account creation failed';
-      setError(errorMsg);
+      setError(formatAuthError(err, t));
     } finally {
       setIsSubmitting(false);
     }
@@ -149,11 +183,11 @@ export const RegisterPage: React.FC = () => {
         <div className="neo-card rounded-3xl p-6 sm:p-8 space-y-5">
           <div>
             <h2 className="text-lg font-display font-bold text-slate-900 dark:text-white">
-              Create On-Device Account
+              {t('auth.signUpTitle')}
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 inline-flex items-center gap-1.5">
               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-              <span>Saved strictly on this device — zero cloud sync</span>
+              <span>{isLocalOnly ? t('auth.localVaultBadge') : t('auth.cloudSyncBadge')}</span>
             </p>
           </div>
 
@@ -166,16 +200,21 @@ export const RegisterPage: React.FC = () => {
 
           <form onSubmit={handleSubmit} className="space-y-3.5">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                Full Name or Firm
+              <label
+                htmlFor="register-name"
+                className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5"
+              >
+                {t('auth.fullNameLabel')}
               </label>
               <div className="relative">
                 <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
+                  id="register-name"
                   type="text"
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
-                  placeholder="Alex Rivera Bookkeeping"
+                  placeholder="Alex Rivera"
+                  autoComplete="name"
                   className="w-full neo-inset pl-10 pr-4 py-2.5 text-slate-900 dark:text-white text-sm focus:outline-none"
                   required
                 />
@@ -183,75 +222,143 @@ export const RegisterPage: React.FC = () => {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+              <label
+                htmlFor="register-email"
+                className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5"
+              >
                 {t('auth.email')}
               </label>
               <div className="relative">
                 <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
+                  id="register-email"
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="name@firm.com"
+                  placeholder="you@example.com"
+                  autoComplete="email"
                   className="w-full neo-inset pl-10 pr-4 py-2.5 text-slate-900 dark:text-white text-sm focus:outline-none"
                   required
                 />
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="space-y-3">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                  Passcode
+                <label
+                  htmlFor="register-password"
+                  className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5"
+                >
+                  {t('auth.password')}
                 </label>
                 <div className="relative">
                   <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
-                    type="password"
+                    id="register-password"
+                    type={showPassword ? 'text' : 'password'}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder="••••"
-                    className="w-full neo-inset pl-10 pr-3 py-2.5 text-slate-900 dark:text-white text-sm focus:outline-none"
+                    placeholder="••••••••••"
+                    minLength={10}
+                    autoComplete="new-password"
+                    className="w-full neo-inset pl-10 pr-11 py-2.5 text-slate-900 dark:text-white text-sm focus:outline-none"
                     required
                   />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={showPassword ? t('auth.hidePassword') : t('auth.showPassword')}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                  >
+                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
                 </div>
+
+                {/* Password Strength Indicator */}
+                {password.length > 0 ? (
+                  <div className="mt-2 space-y-1">
+                    <div className="grid grid-cols-4 gap-1.5">
+                      {[1, 2, 3, 4].map((step) => (
+                        <div
+                          key={step}
+                          className={`h-1.5 rounded-full transition-colors ${
+                            strength.score >= step
+                              ? strength.barColor
+                              : 'bg-slate-200 dark:bg-slate-700'
+                          }`}
+                        />
+                      ))}
+                    </div>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      {t('auth.passwordStrengthLabel')}{' '}
+                      <span className="font-semibold text-slate-700 dark:text-slate-200">
+                        {t(strength.labelKey)}
+                      </span>{' '}
+                      {password.length < 10 ? `· ${t('auth.passwordMinHint')}` : ''}
+                    </p>
+                  </div>
+                ) : (
+                  <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                    {t('auth.passwordMinHint')}
+                  </p>
+                )}
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                <label
+                  htmlFor="register-confirm-password"
+                  className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5"
+                >
                   {t('auth.confirmPassword')}
                 </label>
                 <div className="relative">
                   <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
-                    type="password"
+                    id="register-confirm-password"
+                    type={showConfirmPassword ? 'text' : 'password'}
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
-                    placeholder="••••"
-                    className="w-full neo-inset pl-10 pr-3 py-2.5 text-slate-900 dark:text-white text-sm focus:outline-none"
+                    placeholder="••••••••••"
+                    minLength={10}
+                    autoComplete="new-password"
+                    className="w-full neo-inset pl-10 pr-11 py-2.5 text-slate-900 dark:text-white text-sm focus:outline-none"
                     required
                   />
+                  <button
+                    type="button"
+                    onClick={() => setShowConfirmPassword((prev) => !prev)}
+                    aria-label={showConfirmPassword ? t('auth.hidePassword') : t('auth.showPassword')}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                  >
+                    {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
                 </div>
               </div>
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                4-Digit Quick PIN (Optional)
-              </label>
-              <div className="relative">
-                <KeyRound className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  maxLength={4}
-                  value={quickPin}
-                  onChange={(e) => setQuickPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
-                  placeholder="e.g. 2580"
-                  className="w-full neo-inset pl-10 pr-4 py-2.5 font-mono tracking-widest text-slate-900 dark:text-white text-sm focus:outline-none"
-                />
+            {isLocalOnly && (
+              <div>
+                <label
+                  htmlFor="register-pin"
+                  className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5"
+                >
+                  4-Digit Quick PIN (Optional)
+                </label>
+                <div className="relative">
+                  <KeyRound className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    id="register-pin"
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={4}
+                    value={quickPin}
+                    onChange={(e) => setQuickPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                    placeholder="e.g. 2580"
+                    className="w-full neo-inset pl-10 pr-4 py-2.5 font-mono tracking-widest text-slate-900 dark:text-white text-sm focus:outline-none"
+                  />
+                </div>
               </div>
-            </div>
+            )}
 
             {/* Consent checkboxes */}
             <div className="space-y-2 p-3 rounded-2xl neo-inset">
@@ -308,24 +415,26 @@ export const RegisterPage: React.FC = () => {
                 </>
               ) : (
                 <>
-                  <span>Create Local Account</span>
+                  <span>{t('auth.createAccountBtn')}</span>
                   <ArrowRight className="w-4 h-4" />
                 </>
               )}
             </button>
           </form>
 
-          <div className="pt-4 border-t border-slate-200/70 dark:border-slate-800 space-y-2.5">
-            <button
-              type="button"
-              disabled={isSubmitting}
-              onClick={handleDemoTester}
-              className="w-full min-h-[44px] flex items-center justify-center space-x-2 py-2.5 px-4 rounded-xl border border-dashed border-amber-400/70 dark:border-amber-700/60 bg-amber-50/70 dark:bg-amber-950/30 text-amber-900 dark:text-amber-200 hover:bg-amber-100/70 dark:hover:bg-amber-900/40 text-xs font-semibold transition-all"
-            >
-              <ShieldCheck className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-              <span>{t('auth.demoLogin')}</span>
-            </button>
-          </div>
+          {demoAllowed && (
+            <div className="pt-4 border-t border-slate-200/70 dark:border-slate-800 space-y-2.5">
+              <button
+                type="button"
+                disabled={isSubmitting}
+                onClick={handleDemoTester}
+                className="w-full min-h-[44px] flex items-center justify-center space-x-2 py-2.5 px-4 rounded-xl border border-dashed border-amber-400/70 dark:border-amber-700/60 bg-amber-50/70 dark:bg-amber-950/30 text-amber-900 dark:text-amber-200 hover:bg-amber-100/70 dark:hover:bg-amber-900/40 text-xs font-semibold transition-all"
+              >
+                <ShieldCheck className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+                <span>{t('auth.tryDemo')}</span>
+              </button>
+            </div>
+          )}
 
           <div className="text-center text-xs text-slate-500 dark:text-slate-400">
             {t('auth.hasAccount')}{' '}
@@ -347,4 +456,3 @@ export const RegisterPage: React.FC = () => {
     </div>
   );
 };
-

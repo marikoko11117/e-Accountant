@@ -209,7 +209,7 @@ export const DigitalSignatureModal: React.FC<DigitalSignatureModalProps> = ({
                   required
                   value={signedBy}
                   onChange={(e) => setSignedBy(e.target.value)}
-                  placeholder="e.g., Maria Santos, CPA"
+                  placeholder="e.g., Full Name, CPA"
                   className="w-full neo-inset px-3.5 py-2.5 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none"
                 />
               </div>

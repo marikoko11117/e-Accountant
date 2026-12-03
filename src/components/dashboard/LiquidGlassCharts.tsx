@@ -40,6 +40,7 @@ import {
 } from '../../utils/financialHealth';
 import { useTheme } from '../../context/ThemeContext';
 import { useLanguage } from '../../context/LanguageContext';
+import { useFiscalYearStartMonth } from '../../utils/userPreferences';
 
 interface LiquidGlassChartsProps {
   accounts: Account[];
@@ -76,9 +77,13 @@ export const LiquidGlassCharts: React.FC<LiquidGlassChartsProps> = ({
   const [viewMode, setViewMode] = useState<ChartViewMode>('categories');
   const [selectedTypeFilter, setSelectedTypeFilter] = useState<AccountType | 'all'>('all');
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
+  const [fiscalYearStartMonth] = useFiscalYearStartMonth();
   const accentHex = appearance.accentColor || '#f7931e';
 
-  const periodBounds = useMemo(() => getHealthPeriodBounds(period), [period]);
+  const periodBounds = useMemo(
+    () => getHealthPeriodBounds(period, undefined, fiscalYearStartMonth),
+    [period, fiscalYearStartMonth]
+  );
 
   // Filter posted, non-closing entries within selected period
   const periodEntries = useMemo(() => {

@@ -19,6 +19,10 @@ import {
   Upload,
   Lock,
   Unlock,
+  Type,
+  AlertTriangle,
+  FileSpreadsheet,
+  Loader2,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -27,9 +31,12 @@ import { useMobilePreview } from '../context/MobilePreviewContext';
 import { useOnboardingTour } from '../context/OnboardingTourContext';
 import { FIREBASE_RUNTIME_SUMMARY } from '../config/firebase';
 import {
-  buildLocalWorkspaceBackup,
-  restoreLocalWorkspaceBackup,
-} from '../config/demoMode';
+  downloadWorkspaceBackup,
+  parseWorkspaceBackup,
+  importWorkspaceBackup,
+  ParsedBackupSummary,
+  BackupRestoreMode,
+} from '../services/backupService';
 import {
   getSavedMobilePin,
   setSavedMobilePin,
@@ -43,14 +50,34 @@ import { BUSINESS_DETAILS } from '../config/businessCompliance';
 import { AppearanceSettingsModal } from '../components/theme/AppearanceSettingsModal';
 import { Modal } from '../components/common/Modal';
 import { NeomorphicPinPad } from '../components/common/NeomorphicPinPad';
-import { MAIN_THEME_PRESETS, ACCENT_PRESETS } from '../types/theme';
+import {
+  MAIN_THEME_PRESETS,
+  ACCENT_PRESETS,
+  TEXT_COLOR_PRESETS,
+} from '../types/theme';
+import {
+  getContrastRatio,
+  getEffectiveTextColor,
+  getThemeSurfaceHex,
+  normalizeHexColor,
+} from '../utils/colorUtils';
 import { IS_MOBILE_ONLY } from '../config/mobileMode';
 import {
   COMMON_CURRENCIES,
   formatMoney,
   usePreferredCurrency,
 } from '../utils/money';
-import { todayLocalISO } from '../utils/dates';
+import {
+  formatDisplayDate,
+  getCurrentYearBounds,
+  todayLocalISO,
+} from '../utils/dates';
+import {
+  DateFormatPreference,
+  useFiscalYearStartMonth,
+  usePreferredDateFormat,
+} from '../utils/userPreferences';
+import { exportAccountsToCSV, exportJournalToCSV } from '../utils/csvExport';
 import { useBooksData } from '../hooks/useBooksData';
 import type { BalanceRepairChange } from '../services/accountService';
 
@@ -70,8 +97,10 @@ const APKExportModalLazy = !IS_MOBILE_ONLY
     )
   : null;
 
+const DATE_FORMAT_OPTIONS: DateFormatPreference[] = ['YYYY-MM-DD', 'MM/DD/YYYY', 'DD/MM/YYYY'];
+
 export const SettingsPage: React.FC = () => {
-  const { user, isDemo, authProvider, updateAccountPin } = useAuth();
+  const { user, isDemo, isLocalOnly, updateAccountPin } = useAuth();
   const { t, language, setLanguage } = useLanguage();
   const {
     appearance,
@@ -80,6 +109,7 @@ export const SettingsPage: React.FC = () => {
     setThemePreset,
     setAccentColor,
     setAccentHue,
+    setTextColor,
     isAppearanceModalOpen,
     setIsAppearanceModalOpen,
   } = useTheme();
@@ -105,15 +135,31 @@ export const SettingsPage: React.FC = () => {
   const [resetPinError, setResetPinError] = React.useState<string | null>(null);
   const [resetPinNotice, setResetPinNotice] = React.useState<string | null>(null);
   const [backupMessage, setBackupMessage] = React.useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [isExportingJson, setIsExportingJson] = React.useState(false);
+  const [pendingBackup, setPendingBackup] = React.useState<ParsedBackupSummary | null>(null);
+  const [restoreMode, setRestoreMode] = React.useState<BackupRestoreMode>('merge');
+  const [isRestoringBackup, setIsRestoringBackup] = React.useState(false);
   const [currency, setCurrency] = usePreferredCurrency();
   const [currencySavedNotice, setCurrencySavedNotice] = React.useState(false);
-  const { repairAccountBalances } = useBooksData();
+  const [fiscalYearStartMonth, setFiscalYearStartMonth] = useFiscalYearStartMonth();
+  const [dateFormat, setDateFormat] = usePreferredDateFormat();
+  const [prefSavedNotice, setPrefSavedNotice] = React.useState<'fiscal' | 'date' | null>(null);
+  const { accounts, entries, syncMode, refresh, repairAccountBalances } = useBooksData();
   const [repairingBalances, setRepairingBalances] = React.useState(false);
   const [repairResult, setRepairResult] = React.useState<{
     changes: BalanceRepairChange[];
     error?: string;
   } | null>(null);
   const restoreInputRef = React.useRef<HTMLInputElement | null>(null);
+
+  const activeCustomTextColor = normalizeHexColor(appearance.textColor);
+  const effectiveTextColor = getEffectiveTextColor(appearance);
+  const surfaceHex = getThemeSurfaceHex(appearance);
+  const textContrastRatio = getContrastRatio(effectiveTextColor, surfaceHex);
+  const fiscalYearPreview = React.useMemo(
+    () => getCurrentYearBounds(new Date(), fiscalYearStartMonth),
+    [fiscalYearStartMonth]
+  );
 
   const openResetPinModal = () => {
     const existing = getSavedMobilePin();
@@ -171,20 +217,28 @@ export const SettingsPage: React.FC = () => {
 
   const inMobileMode = isMobilePreview || isEmbeddedMobile;
 
-  const handleDownloadJsonBackup = () => {
-    if (!user) return;
-    const bundle = buildLocalWorkspaceBackup(
-      user.uid,
-      user.displayName || user.email || 'Local Practitioner'
-    );
-    const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `e-accountant-backup-${todayLocalISO()}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-    setBackupMessage({ type: 'success', text: 'Full local workspace backup downloaded (.json).' });
+  const handleDownloadJsonBackup = async () => {
+    if (!user || isExportingJson) return;
+    setIsExportingJson(true);
+    setBackupMessage(null);
+    try {
+      await downloadWorkspaceBackup(
+        user.uid,
+        user.displayName || user.email || 'Bookkeeper',
+        isDemo
+      );
+      setBackupMessage({
+        type: 'success',
+        text: 'Full workspace backup downloaded (.json).',
+      });
+    } catch (err) {
+      setBackupMessage({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'Unable to create backup file.',
+      });
+    } finally {
+      setIsExportingJson(false);
+    }
   };
 
   const handleRecalculateBalances = async () => {
@@ -203,22 +257,48 @@ export const SettingsPage: React.FC = () => {
     }
   };
 
-  const handleRestoreJsonBackup = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleSelectBackupFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file || !user) return;
+    setBackupMessage(null);
     try {
       const text = await file.text();
-      const { restoredKeys } = restoreLocalWorkspaceBackup(user.uid, text);
+      const parsed = parseWorkspaceBackup(text);
+      setRestoreMode('merge');
+      setPendingBackup(parsed);
+    } catch (err) {
+      setBackupMessage({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'Unable to read backup file.',
+      });
+    }
+  };
+
+  const handleConfirmRestoreBackup = async () => {
+    if (!user || !pendingBackup || isRestoringBackup) return;
+    setIsRestoringBackup(true);
+    setBackupMessage(null);
+    try {
+      const { importedCounts } = await importWorkspaceBackup(
+        user.uid,
+        pendingBackup,
+        restoreMode,
+        isDemo
+      );
+      await refresh();
+      setPendingBackup(null);
       setBackupMessage({
         type: 'success',
-        text: `Restored ${restoredKeys} ledger stores onto this device. Open Bookshelf to inspect updated books.`,
+        text: `Restored ${importedCounts.books} books, ${importedCounts.accounts} accounts, and ${importedCounts.entries} entries (${restoreMode}).`,
       });
     } catch (err) {
       setBackupMessage({
         type: 'error',
         text: err instanceof Error ? err.message : 'Unable to restore backup file.',
       });
+    } finally {
+      setIsRestoringBackup(false);
     }
   };
 
@@ -259,21 +339,21 @@ export const SettingsPage: React.FC = () => {
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
           <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center space-x-2">
             <User className="w-4 h-4 text-brand-500" />
-            <span>Practitioner Profile</span>
+            <span>{t('settings.profileTitle')}</span>
           </h2>
           <span className="font-mono text-[11px] font-semibold text-slate-600 dark:text-slate-300 neo-inset px-2.5 py-1 rounded-lg w-fit">
             {isDemo
-              ? 'Demo Tester · On-Device Sandbox'
-              : authProvider === 'local-pin'
-              ? 'Local PIN Account · Unsynced'
-              : 'Local Account · Unsynced'}
+              ? t('settings.firebaseDemo')
+              : isLocalOnly || syncMode === 'local'
+                ? t('auth.localVaultBadge')
+                : t('settings.firebaseConnected')}
           </span>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <p className="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">
-              Account Holder
+              {t('settings.accountHolder')}
             </p>
             <div className="p-3 rounded-xl liquid-glass-subtle text-xs font-medium text-slate-900 dark:text-white">
               {user?.displayName || 'User'}
@@ -281,10 +361,10 @@ export const SettingsPage: React.FC = () => {
           </div>
           <div>
             <p className="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">
-              Registered Local ID
+              {t('settings.accountEmail')}
             </p>
             <div className="p-3 rounded-xl liquid-glass-subtle text-xs font-medium text-slate-900 dark:text-white truncate">
-              {user?.email || 'N/A'}
+              {user?.email || '—'}
             </div>
           </div>
         </div>
@@ -292,13 +372,13 @@ export const SettingsPage: React.FC = () => {
         {isDemo && (
           <div className="p-3.5 rounded-2xl neo-inset flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs">
             <span className="text-slate-600 dark:text-slate-300">
-              Create a dedicated local practitioner profile with a 4-digit PIN so your books persist between sessions on this device.
+              Create an account so your books, chart of accounts, and preferences are saved across sessions.
             </span>
             <Link
               to="/register"
               className="neo-btn px-3.5 py-2 text-xs font-bold text-brand-600 dark:text-brand-400 whitespace-nowrap shrink-0 text-center"
             >
-              Create Local Profile
+              {t('auth.signUp')}
             </Link>
           </div>
         )}
@@ -554,6 +634,97 @@ export const SettingsPage: React.FC = () => {
           </div>
         </div>
 
+        {/* Fiscal Year Start Month */}
+        <div className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-2">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div>
+              <label
+                htmlFor="settings-fiscal-month"
+                className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+              >
+                {t('settings.fiscalYearStart')}
+              </label>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                {t('settings.fiscalYearStartDesc')} ({formatDisplayDate(fiscalYearPreview.start, dateFormat)} –{' '}
+                {formatDisplayDate(fiscalYearPreview.end, dateFormat)})
+              </p>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <select
+                id="settings-fiscal-month"
+                value={fiscalYearStartMonth}
+                onChange={(e) => {
+                  setFiscalYearStartMonth(Number(e.target.value));
+                  setPrefSavedNotice('fiscal');
+                  setTimeout(() => setPrefSavedNotice(null), 2000);
+                }}
+                className="neo-inset px-3 py-2 rounded-xl text-xs font-semibold text-slate-800 dark:text-slate-100 bg-transparent outline-none focus:ring-2 focus:ring-brand-500/30"
+              >
+                {Array.from({ length: 12 }, (_, idx) => {
+                  const mNum = idx + 1;
+                  const label = new Intl.DateTimeFormat(
+                    language === 'zh' ? 'zh-CN' : 'en-US',
+                    { month: 'long' }
+                  ).format(new Date(2025, idx, 1));
+                  return (
+                    <option key={mNum} value={mNum} className="bg-white dark:bg-slate-900">
+                      {label}
+                    </option>
+                  );
+                })}
+              </select>
+              {prefSavedNotice === 'fiscal' && (
+                <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+                  {t('settings.preferenceSaved')}
+                </span>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Date Format */}
+        <div className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-2">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div>
+              <p className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                {t('settings.dateFormat')}
+              </p>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                {t('settings.dateFormatDesc')}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {DATE_FORMAT_OPTIONS.map((fmt) => {
+                const active = dateFormat === fmt;
+                return (
+                  <button
+                    key={fmt}
+                    type="button"
+                    onClick={() => {
+                      setDateFormat(fmt);
+                      setPrefSavedNotice('date');
+                      setTimeout(() => setPrefSavedNotice(null), 2000);
+                    }}
+                    className={`min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-mono font-semibold transition-all ${
+                      active
+                        ? 'neo-btn-primary'
+                        : 'neo-btn text-slate-600 dark:text-slate-300'
+                    }`}
+                    title={formatDisplayDate(todayLocalISO(), fmt)}
+                  >
+                    {formatDisplayDate(todayLocalISO(), fmt)}
+                  </button>
+                );
+              })}
+              {prefSavedNotice === 'date' && (
+                <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+                  {t('settings.preferenceSaved')}
+                </span>
+              )}
+            </div>
+          </div>
+        </div>
+
         {/* Neomorphic Theme & Appearance Customizer (User Request) */}
         <div className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -603,17 +774,22 @@ export const SettingsPage: React.FC = () => {
                     key={preset.id}
                     type="button"
                     onClick={() => setThemePreset(preset.id)}
+                    data-preserve-text-color="true"
                     className={`p-3.5 rounded-2xl text-left transition-all relative overflow-hidden flex flex-col justify-between ${
                       isSelected
-                        ? 'neo-card ring-2 ring-brand-500 shadow-md scale-[1.02]'
-                        : 'neo-card hover:translate-y-[-2px] opacity-90 hover:opacity-100'
+                        ? 'ring-2 ring-brand-500 shadow-md scale-[1.02]'
+                        : 'hover:translate-y-[-2px] opacity-95 hover:opacity-100'
                     }`}
-                    style={{ background: preset.surfaceHex }}
+                    style={{
+                      backgroundColor: preset.surfaceHex,
+                      boxShadow: 'var(--neo-shadow-extruded)',
+                      border: 'var(--neo-border)',
+                    }}
                   >
                     <div className="flex items-center justify-between mb-2">
                       <div
-                        className="w-7 h-7 rounded-full neo-card flex items-center justify-center border border-black/5 dark:border-white/10"
-                        style={{ background: preset.solidPreview }}
+                        className="w-7 h-7 rounded-full flex items-center justify-center border border-black/10 shadow-sm"
+                        style={{ backgroundColor: preset.solidPreview }}
                       >
                         <div
                           className="w-3 h-3 rounded-full shadow-sm"
@@ -707,6 +883,93 @@ export const SettingsPage: React.FC = () => {
             </div>
           </div>
 
+          {/* Text Colour Selector & Custom Picker */}
+          <div className="space-y-3 p-3.5 rounded-2xl neo-inset">
+            <div className="flex flex-wrap justify-between items-center gap-2 text-xs">
+              <div>
+                <span className="font-bold text-slate-800 dark:text-slate-200 inline-flex items-center gap-1.5">
+                  <Type className="w-3.5 h-3.5 text-brand-500" />
+                  <span>{t('settings.textColor')}</span>
+                </span>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                  {t('settings.textColorDesc')}
+                </p>
+              </div>
+              <div className="flex items-center space-x-2">
+                <span
+                  className="w-4 h-4 rounded-full border border-black/15 shadow-sm"
+                  style={{ background: effectiveTextColor }}
+                />
+                <span className="font-mono font-bold text-slate-700 dark:text-slate-300">
+                  {activeCustomTextColor ?? t('settings.textColorAuto')}
+                </span>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setTextColor(null)}
+                className={`inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all ${
+                  !activeCustomTextColor
+                    ? 'neo-btn-primary'
+                    : 'neo-card text-slate-600 dark:text-slate-400'
+                }`}
+              >
+                {!activeCustomTextColor && <Check className="w-3 h-3 stroke-[3]" />}
+                <span>{t('settings.textColorAuto')}</span>
+              </button>
+
+              {TEXT_COLOR_PRESETS.map((swatch) => {
+                const isSelected = activeCustomTextColor === swatch.hex.toLowerCase();
+                return (
+                  <button
+                    key={swatch.name}
+                    type="button"
+                    onClick={() => setTextColor(swatch.hex)}
+                    className={`inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold transition-all ${
+                      isSelected
+                        ? 'ring-2 ring-brand-500 shadow-sm font-bold bg-white dark:bg-slate-800 text-slate-900 dark:text-white'
+                        : 'neo-card text-slate-600 dark:text-slate-400 hover:bg-slate-100'
+                    }`}
+                  >
+                    <span
+                      className="w-2.5 h-2.5 rounded-full border border-black/15"
+                      style={{ background: swatch.hex }}
+                    />
+                    <span className="text-[11px]">{swatch.name}</span>
+                  </button>
+                );
+              })}
+
+              <label
+                htmlFor="settings-custom-text-picker"
+                className="inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-lg neo-card text-[11px] font-semibold cursor-pointer ml-auto hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                <span>{t('settings.textColorCustom')}</span>
+                <input
+                  id="settings-custom-text-picker"
+                  type="color"
+                  value={effectiveTextColor}
+                  onChange={(e) => setTextColor(e.target.value)}
+                  className="opacity-0 w-0 h-0 absolute pointer-events-none"
+                />
+              </label>
+            </div>
+
+            {activeCustomTextColor && textContrastRatio < 4.5 && (
+              <div className="flex items-start gap-2 p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-[11px]">
+                <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                <span>
+                  {t('settings.textColorLowContrast').replace(
+                    '{ratio}',
+                    textContrastRatio.toFixed(1)
+                  )}
+                </span>
+              </div>
+            )}
+          </div>
+
           {/* Background Effects Toggle (honors OS prefers-reduced-motion) */}
           <div className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-2">
             <div className="flex items-center justify-between gap-4">
@@ -772,17 +1035,50 @@ export const SettingsPage: React.FC = () => {
 
         <div className="p-4 rounded-2xl neo-inset space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold">
-            <span className="text-emerald-700 dark:text-emerald-300">
-              100% On-Device Storage Active · Zero Cloud Sync
+            <span
+              className={
+                syncMode === 'cloud'
+                  ? 'text-emerald-700 dark:text-emerald-300'
+                  : syncMode === 'demo'
+                    ? 'text-amber-700 dark:text-amber-300'
+                    : 'text-slate-700 dark:text-slate-300'
+              }
+            >
+              {syncMode === 'cloud'
+                ? t('sync.cloudSynced')
+                : syncMode === 'demo'
+                  ? t('sync.demoDeviceOnly')
+                  : t('sync.localDeviceOnly')}
             </span>
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                onClick={handleDownloadJsonBackup}
-                className="neo-btn px-3 py-1.5 text-xs font-bold inline-flex items-center gap-1.5 text-brand-600 dark:text-brand-400"
+                onClick={() => exportAccountsToCSV(accounts, currency)}
+                className="neo-btn px-3 py-1.5 text-xs font-bold inline-flex items-center gap-1.5 text-slate-700 dark:text-slate-200"
               >
-                <Download className="w-3.5 h-3.5" />
-                <span>Download Backup (.json)</span>
+                <FileSpreadsheet className="w-3.5 h-3.5" />
+                <span>{t('settings.exportAccountsCsv')}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => exportJournalToCSV(entries, undefined, undefined, currency)}
+                className="neo-btn px-3 py-1.5 text-xs font-bold inline-flex items-center gap-1.5 text-slate-700 dark:text-slate-200"
+              >
+                <FileSpreadsheet className="w-3.5 h-3.5" />
+                <span>{t('settings.exportEntriesCsv')}</span>
+              </button>
+              <button
+                type="button"
+                disabled={isExportingJson}
+                onClick={() => void handleDownloadJsonBackup()}
+                className="neo-btn px-3 py-1.5 text-xs font-bold inline-flex items-center gap-1.5 text-brand-600 dark:text-brand-400 disabled:opacity-50"
+              >
+                {isExportingJson ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Download className="w-3.5 h-3.5" />
+                )}
+                <span>{t('settings.exportJsonBackup')}</span>
               </button>
               <button
                 type="button"
@@ -790,13 +1086,13 @@ export const SettingsPage: React.FC = () => {
                 className="neo-btn px-3 py-1.5 text-xs font-bold inline-flex items-center gap-1.5 text-slate-700 dark:text-slate-200"
               >
                 <Upload className="w-3.5 h-3.5" />
-                <span>Restore Backup</span>
+                <span>{t('settings.restoreJsonBackup')}</span>
               </button>
               <input
                 ref={restoreInputRef}
                 type="file"
                 accept=".json,application/json"
-                onChange={handleRestoreJsonBackup}
+                onChange={handleSelectBackupFile}
                 className="hidden"
               />
             </div>
@@ -939,9 +1235,14 @@ export const SettingsPage: React.FC = () => {
           </h2>
         </div>
 
-        <p className="text-xs text-slate-500 dark:text-slate-400">
-          Operator: <strong>{BUSINESS_DETAILS.legalName}</strong> · {BUSINESS_DETAILS.registeredAddress}
-        </p>
+        {(BUSINESS_DETAILS.legalName || BUSINESS_DETAILS.registeredAddress) && (
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Operator:{' '}
+            {BUSINESS_DETAILS.legalName && <strong>{BUSINESS_DETAILS.legalName}</strong>}
+            {BUSINESS_DETAILS.legalName && BUSINESS_DETAILS.registeredAddress ? ' · ' : ''}
+            {BUSINESS_DETAILS.registeredAddress}
+          </p>
+        )}
 
         <div className="flex flex-wrap gap-2 pt-1 text-xs font-medium">
           <button
@@ -1055,6 +1356,106 @@ export const SettingsPage: React.FC = () => {
           />
         </Suspense>
       )}
+
+      {/* Backup Preview & Confirmation Modal */}
+      <Modal
+        isOpen={Boolean(pendingBackup)}
+        onClose={() => {
+          if (!isRestoringBackup) setPendingBackup(null);
+        }}
+        titleId="backup-preview-modal-title"
+        panelClassName="w-full max-w-lg"
+        closeOnBackdrop={!isRestoringBackup}
+        closeOnEscape={!isRestoringBackup}
+      >
+        {pendingBackup && (
+          <div className="neo-card rounded-3xl p-6 bg-[var(--neo-surface)] space-y-4">
+            <div className="space-y-1">
+              <h3
+                id="backup-preview-modal-title"
+                className="text-base font-bold text-slate-900 dark:text-white"
+              >
+                {t('settings.backupPreviewTitle')}
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                {formatDisplayDate(pendingBackup.payload.exportedAt, dateFormat)} ·{' '}
+                {pendingBackup.payload.userLabel || pendingBackup.payload.sourceMode}
+              </p>
+            </div>
+
+            <div className="p-3.5 rounded-2xl neo-inset text-xs font-medium text-slate-700 dark:text-slate-300">
+              {t('settings.backupCountsLine')
+                .replace('{entities}', String(pendingBackup.counts.entities))
+                .replace('{books}', String(pendingBackup.counts.books))
+                .replace('{accounts}', String(pendingBackup.counts.accounts))
+                .replace('{entries}', String(pendingBackup.counts.entries))
+                .replace('{receipts}', String(pendingBackup.counts.receipts))}
+            </div>
+
+            <div className="space-y-2">
+              <label className="flex items-start gap-2.5 p-3 rounded-2xl neo-inset cursor-pointer text-xs">
+                <input
+                  type="radio"
+                  name="backup-restore-mode"
+                  checked={restoreMode === 'merge'}
+                  onChange={() => setRestoreMode('merge')}
+                  className="mt-0.5"
+                />
+                <div>
+                  <span className="font-bold text-slate-900 dark:text-white block">
+                    {t('settings.backupModeMerge')}
+                  </span>
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                    {t('settings.backupModeMergeDesc')}
+                  </span>
+                </div>
+              </label>
+
+              <label className="flex items-start gap-2.5 p-3 rounded-2xl neo-inset cursor-pointer text-xs border border-rose-500/20">
+                <input
+                  type="radio"
+                  name="backup-restore-mode"
+                  checked={restoreMode === 'replace'}
+                  onChange={() => setRestoreMode('replace')}
+                  className="mt-0.5"
+                />
+                <div>
+                  <span className="font-bold text-rose-700 dark:text-rose-300 block">
+                    {t('settings.backupModeReplace')}
+                  </span>
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                    {t('settings.backupModeReplaceDesc')}
+                  </span>
+                </div>
+              </label>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                disabled={isRestoringBackup}
+                onClick={() => setPendingBackup(null)}
+                className="neo-btn px-4 py-2 text-xs font-semibold"
+              >
+                {t('common.cancel')}
+              </button>
+              <button
+                type="button"
+                disabled={isRestoringBackup}
+                onClick={() => void handleConfirmRestoreBackup()}
+                className="neo-btn-primary px-4 py-2 text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-50"
+              >
+                {isRestoringBackup && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                <span>
+                  {isRestoringBackup
+                    ? t('settings.backupRestoring')
+                    : t('settings.backupConfirmRestore')}
+                </span>
+              </button>
+            </div>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 };

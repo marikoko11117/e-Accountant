@@ -123,6 +123,8 @@ service cloud.firestore {
         && (!('email' in incoming()) || isOptionalString(incoming().email, 200))
         && (!('displayName' in incoming()) || isOptionalString(incoming().displayName, 120))
         && (!('baseCurrency' in incoming()) || isOptionalString(incoming().baseCurrency, 8))
+        && (!('fiscalYearStartMonth' in incoming()) || (incoming().fiscalYearStartMonth is int && incoming().fiscalYearStartMonth >= 1 && incoming().fiscalYearStartMonth <= 12))
+        && (!('dateFormat' in incoming()) || incoming().dateFormat in ['YYYY-MM-DD', 'MM/DD/YYYY', 'DD/MM/YYYY'])
         && (!('preferredLanguage' in incoming()) || isOptionalString(incoming().preferredLanguage, 10))
         && (!('theme' in incoming()) || isOptionalString(incoming().theme, 20));
       allow list, delete: if false;

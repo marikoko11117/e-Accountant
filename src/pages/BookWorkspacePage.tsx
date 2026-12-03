@@ -54,7 +54,7 @@ import {
 import {
   getAccounts,
   createAccount,
-  seedStandardAccounts,
+  seedSimpleAccounts,
 } from '../services/accountService';
 import {
   getJournalEntries,
@@ -267,7 +267,7 @@ const BookWorkspaceInner: React.FC<{ bookId: string }> = ({ bookId }) => {
         allEntities.find((e) => e.id === currentBook.entityId) || allEntities[0] || null;
       const resolvedAccounts =
         fetchedAccounts.length === 0
-          ? await seedStandardAccounts(user.uid, isDemo, currentBook.id, currentEntity?.id)
+          ? await seedSimpleAccounts(user.uid, isDemo, currentBook.id, currentEntity?.id)
           : fetchedAccounts;
       const entityBooks = allBooks.filter((b) => b.entityId === currentBook.entityId);
       const rules = await getCoaRules(user.uid, currentEntity?.id, isDemo);
@@ -1382,19 +1382,19 @@ const BookWorkspaceInner: React.FC<{ bookId: string }> = ({ bookId }) => {
       {accounts.length === 0 && activeStage === 'journal' && (
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 px-4 py-3 rounded-xl neo-inset text-xs">
           <span className="text-slate-600 dark:text-slate-300">
-            No accounts in this book yet. Seed standard business accounts or create one under Stage 2 (Ledger).
+            No accounts in this book yet. Seed simple starter accounts or create one under Stage 2 (Ledger).
           </span>
           <button
             type="button"
             onClick={async () => {
               if (!user) return;
-              const seeded = await seedStandardAccounts(user.uid, isDemo, book.id, entity?.id);
+              const seeded = await seedSimpleAccounts(user.uid, isDemo, book.id, entity?.id);
               setAccounts(seeded);
-              pushToast('success', 'Standard accounts ready');
+              pushToast('success', 'Starter accounts ready');
             }}
             className="neo-btn px-3.5 py-1.5 text-xs font-bold text-brand-600 dark:text-brand-400 whitespace-nowrap shrink-0"
           >
-            Seed Standard Accounts
+            Seed simple starter accounts
           </button>
         </div>
       )}
@@ -1669,7 +1669,7 @@ const BookWorkspaceInner: React.FC<{ bookId: string }> = ({ bookId }) => {
           }}
           onSeedStandardAccounts={async () => {
             if (!user) return;
-            const seeded = await seedStandardAccounts(user.uid, isDemo, book.id, entity?.id);
+            const seeded = await seedSimpleAccounts(user.uid, isDemo, book.id, entity?.id);
             setAccounts(seeded);
           }}
           onGoToJournal={() => handleStageChange('journal')}

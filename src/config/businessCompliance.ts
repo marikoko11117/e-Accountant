@@ -1,36 +1,45 @@
+function readEnvString(value: unknown): string {
+  return typeof value === 'string' ? value.trim() : '';
+}
+
 export const BUSINESS_DETAILS = {
-  legalName: 'e-Accountant',
-  tradingName: 'e-Accountant',
-  companyNumber: 'Pending Developer Verification',
-  registeredAddress: 'Philippines (Individual / Sole Practitioner Studio)',
-  supportEmail: 'support@e-accountant.app',
-  dpoEmail: 'privacy@e-accountant.app',
-  complianceOfficer: 'Privacy & Bookkeeping Compliance Contact',
-  governingLaw: 'Republic Act No. 10173 (Philippine Data Privacy Act of 2012) & Google Play User Data Policy',
-  lastUpdated: 'November 30, 2026',
-  status: 'Local-first offline Android & web double-entry bookkeeping app.',
+  legalName: readEnvString(import.meta.env && import.meta.env.VITE_LEGAL_NAME),
+  tradingName: readEnvString(import.meta.env && import.meta.env.VITE_TRADING_NAME),
+  companyNumber: readEnvString(import.meta.env && import.meta.env.VITE_COMPANY_NUMBER),
+  registeredAddress: readEnvString(import.meta.env && import.meta.env.VITE_OPERATING_JURISDICTION),
+  supportEmail: readEnvString(import.meta.env && import.meta.env.VITE_SUPPORT_EMAIL),
+  dpoEmail: readEnvString(import.meta.env && import.meta.env.VITE_PRIVACY_EMAIL),
+  governingLaw: readEnvString(import.meta.env && import.meta.env.VITE_GOVERNING_LAW),
+  lastUpdated: readEnvString(import.meta.env && import.meta.env.VITE_LAST_UPDATED),
 };
 
 export const THIRD_PARTY_SDK_AUDIT = [
   {
-    vendor: 'On-Device Local Storage & WebViewAssetLoader',
-    purpose: 'Stores local practitioner profiles, SHA-256 salted PIN/passcode hashes, Chart of Accounts, Journal Entries, Receipts, and preferences strictly on your device.',
-    dataProcessed: 'Zero off-device transmission; data stays inside private app storage unless exported as JSON/CSV/PDF by the user.',
-    location: 'End-user Android device storage (zero cloud sync).',
-    dpaStatus: '100% local-only execution (allowBackup=false on Android).',
+    vendor: 'Firebase Authentication & Cloud Firestore',
+    purpose: 'Authenticates accounts and stores owner-scoped Chart of Accounts, Journal Entries, Books, Receipts, and Settings in the cloud on web.',
+    dataProcessed: 'Account email, display name, and encrypted user-owned bookkeeping documents isolated by Firebase Security Rules.',
+    location: 'Google Cloud / Firebase',
+    dpaStatus: 'TLS encrypted · Owner-scoped access rules',
   },
   {
-    vendor: 'Android System Camera & File Picker',
-    purpose: 'Captures or attaches source receipts and backup JSON files strictly when tapped by the user.',
-    dataProcessed: 'Receipt images attached directly inside local browser/WebView storage.',
-    location: 'On-device app storage only.',
-    dpaStatus: 'Runtime CAMERA permission prompted only on receipt capture.',
+    vendor: 'On-Device Browser / Mobile Storage',
+    purpose: 'Caches preferences and stores offline/demo mode books and mobile receipt attachments locally when offline or in Demo mode.',
+    dataProcessed: 'Theme, language, currency, fiscal year preference, and local/demo bookkeeping state.',
+    location: 'End-user browser or device storage',
+    dpaStatus: 'Cleared on Demo sign-out or Permanent Deletion',
+  },
+  {
+    vendor: 'Device Camera & File Picker',
+    purpose: 'Attaches source receipt images or imports/exports CSV and JSON backups strictly when initiated by the user.',
+    dataProcessed: 'Selected receipt images or backup files only.',
+    location: 'User-initiated upload or local export',
+    dpaStatus: 'Runtime permission prompted only on action',
   },
   {
     vendor: 'Google Fonts & Lucide Icons',
-    purpose: 'Optional HTTPS stylesheet fetch for Plus Jakarta Sans, Outfit, and JetBrains Mono fonts plus bundled SVG icons.',
-    dataProcessed: 'Standard HTTPS font stylesheet request when online (falls back to system fonts when offline; zero ad cookies or tracking).',
-    location: 'Google Fonts HTTPS CDN / bundled assets.',
-    dpaStatus: 'SIL Open Font License 1.1 & ISC License.',
+    purpose: 'Optional HTTPS stylesheet fetch for typography plus bundled SVG icons.',
+    dataProcessed: 'Standard HTTPS font stylesheet request when online (falls back to system fonts offline; zero ad cookies).',
+    location: 'Google Fonts CDN / bundled assets',
+    dpaStatus: 'SIL Open Font License 1.1 & ISC License',
   },
 ];

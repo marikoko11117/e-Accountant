@@ -2,13 +2,15 @@
   "entities": {
     "UserProfile": {
       "title": "UserProfile",
-      "description": "Authenticated practitioner workspace settings and profile",
+      "description": "Authenticated user workspace settings and profile",
       "type": "object",
       "properties": {
         "uid": { "type": "string", "maxLength": 128 },
         "email": { "type": "string", "maxLength": 200 },
         "displayName": { "type": "string", "maxLength": 120 },
         "baseCurrency": { "type": "string", "maxLength": 8 },
+        "fiscalYearStartMonth": { "type": "number" },
+        "dateFormat": { "type": "string", "enum": ["YYYY-MM-DD", "MM/DD/YYYY", "DD/MM/YYYY"] },
         "preferredLanguage": { "type": "string", "maxLength": 10 },
         "theme": { "type": "string", "maxLength": 20 }
       },

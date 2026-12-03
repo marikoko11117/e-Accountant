@@ -340,7 +340,7 @@ export async function updateBookStageAndRevision(
       status: nextStatus,
       note: updates.revisionNote || `Status updated to Revision ${nextRevisionNumber} · ${nextStatus}`,
       timestamp: now,
-      author: updates.authorName || 'Practitioner',
+      author: updates.authorName || 'Bookkeeper',
     });
   }
 
@@ -640,12 +640,12 @@ export async function deleteCoaRule(userId: string, ruleId: string, isDemo = fal
 
 export async function getPageLayouts(
   userId: string,
-  bookId: string,
+  bookId?: string,
   isDemo = false
 ): Promise<CustomPageLayout[]> {
   if (isDemo || isLocalOnlyMode() || !isFirebaseConfigured || !db) {
     const all = loadLocal<CustomPageLayout>(LAYOUTS_KEY(userId), () => []);
-    return all.filter((l) => l.bookId === bookId);
+    return bookId ? all.filter((l) => l.bookId === bookId) : all;
   }
 
   try {
@@ -653,7 +653,7 @@ export async function getPageLayouts(
     const list: CustomPageLayout[] = [];
     snap.forEach((d) => {
       const data = d.data();
-      if (data.bookId === bookId) {
+      if (!bookId || data.bookId === bookId) {
         list.push({
           id: d.id,
           bookId: data.bookId,
@@ -669,7 +669,7 @@ export async function getPageLayouts(
   } catch (err) {
     console.warn('Firestore pageLayouts fallback:', err);
     const all = loadLocal<CustomPageLayout>(LAYOUTS_KEY(userId), () => []);
-    return all.filter((l) => l.bookId === bookId);
+    return bookId ? all.filter((l) => l.bookId === bookId) : all;
   }
 }
 

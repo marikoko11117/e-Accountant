@@ -44,7 +44,7 @@ function toIsoString(val: unknown): string {
   return String(val);
 }
 
-// Standard Starter Chart of Accounts tailored for private practices, bookkeepers, and small businesses
+// Standard Full Chart of Accounts (includes contra-asset and detailed expense categories)
 export const STANDARD_ACCOUNTS_TEMPLATE: Omit<Account, 'id' | 'currentBalance' | 'createdAt' | 'updatedAt'>[] = [
   // 1000 - Assets (Normal: Debit)
   { code: '1010', name: 'Operating Cash & Checking', type: 'asset', subtype: 'cash', normalBalance: 'debit', status: 'active', description: 'Primary business checking account for daily operations' },
@@ -76,12 +76,40 @@ export const STANDARD_ACCOUNTS_TEMPLATE: Omit<Account, 'id' | 'currentBalance' |
   // 5000 - Expenses (Normal: Debit)
   { code: '5010', name: 'Office Rent & Facilities', type: 'expense', subtype: 'other', normalBalance: 'debit', status: 'active', description: 'Monthly lease payments for business office space' },
   { code: '5020', name: 'Salaries & Staff Compensation', type: 'expense', subtype: 'other', normalBalance: 'debit', status: 'active', description: 'Gross compensation paid to permanent and part-time staff' },
-  { code: '5030', name: 'Contractor & Professional Fees', type: 'expense', subtype: 'other', normalBalance: 'debit', status: 'active', description: 'Payments to external CPAs, legal counsel, and IT contractors' },
+  { code: '5030', name: 'Contractor & Professional Fees', type: 'expense', subtype: 'other', normalBalance: 'debit', status: 'active', description: 'Payments to external accountants, legal counsel, and IT contractors' },
   { code: '5040', name: 'Software & Cloud Subscriptions', type: 'expense', subtype: 'other', normalBalance: 'debit', status: 'active', description: 'SaaS platforms, cloud hosting, and accounting software tools' },
   { code: '5050', name: 'Advertising & Marketing', type: 'expense', subtype: 'other', normalBalance: 'debit', status: 'active', description: 'Client acquisition, website hosting, and promotion' },
   { code: '5060', name: 'Bank & Payment Processing Fees', type: 'expense', subtype: 'other', normalBalance: 'debit', status: 'active', description: 'Merchant processing fees, wire charges, and service charges' },
   { code: '5070', name: 'Office Supplies & Postage', type: 'expense', subtype: 'other', normalBalance: 'debit', status: 'active', description: 'Stationery, printing supplies, and delivery fees' },
 ];
+
+// Simple 13-account starter chart with plain-language names and cash/receivable/payable tags
+export const SIMPLE_ACCOUNTS_TEMPLATE: Omit<Account, 'id' | 'currentBalance' | 'createdAt' | 'updatedAt'>[] = [
+  // Assets
+  { code: '1010', name: 'Checking Account', type: 'asset', subtype: 'cash', normalBalance: 'debit', status: 'active', description: 'Main bank checking account for everyday money in and out' },
+  { code: '1020', name: 'Cash on Hand', type: 'asset', subtype: 'cash', normalBalance: 'debit', status: 'active', description: 'Physical cash and petty cash drawer' },
+  { code: '1200', name: 'Accounts Receivable', type: 'asset', subtype: 'receivable', normalBalance: 'debit', status: 'active', description: 'Money customers owe you for unpaid invoices' },
+  { code: '1500', name: 'Equipment', type: 'asset', subtype: 'other', normalBalance: 'debit', status: 'active', description: 'Computers, tools, furniture, and business equipment' },
+
+  // Liabilities
+  { code: '2010', name: 'Accounts Payable', type: 'liability', subtype: 'payable', normalBalance: 'credit', status: 'active', description: 'Bills you owe to suppliers and vendors' },
+  { code: '2020', name: 'Credit Card', type: 'liability', subtype: 'other', normalBalance: 'credit', status: 'active', description: 'Current balance owed on business credit cards' },
+  { code: '2500', name: 'Business Loan', type: 'liability', subtype: 'other', normalBalance: 'credit', status: 'active', description: 'Remaining principal on business loans' },
+
+  // Equity
+  { code: '3010', name: 'Owner Equity', type: 'equity', subtype: 'other', normalBalance: 'credit', status: 'active', description: 'Money and assets the owner put into the business' },
+  { code: '3020', name: 'Owner Draws', type: 'equity', subtype: 'other', normalBalance: 'debit', status: 'active', description: 'Money the owner took out of the business' },
+
+  // Income
+  { code: '4010', name: 'Sales & Income', type: 'income', subtype: 'other', normalBalance: 'credit', status: 'active', description: 'Revenue from selling products or services' },
+
+  // Expenses
+  { code: '5010', name: 'Rent & Utilities', type: 'expense', subtype: 'other', normalBalance: 'debit', status: 'active', description: 'Workspace rent, electricity, water, and internet' },
+  { code: '5020', name: 'Supplies & Materials', type: 'expense', subtype: 'other', normalBalance: 'debit', status: 'active', description: 'Everyday supplies, packaging, and materials' },
+  { code: '5030', name: 'Software & Fees', type: 'expense', subtype: 'other', normalBalance: 'debit', status: 'active', description: 'Software subscriptions, bank charges, and service fees' },
+];
+
+export const CONTRA_ACCOUNT_CODES = new Set<string>(['1210', '1510']);
 
 function getDemoStorageKey(userId: string): string {
   return `${DEMO_ACCOUNTS_STORAGE_KEY_PREFIX}${userId}`;
@@ -344,10 +372,8 @@ export async function deleteAccount(userId: string, accountId: string, isDemo = 
   }
 }
 
-/**
- * 1-Click Starter Template Seeder: Seeds the standard business accounts
- */
-export async function seedStandardAccounts(
+async function seedAccountsFromTemplate(
+  template: Omit<Account, 'id' | 'currentBalance' | 'createdAt' | 'updatedAt'>[],
   userId: string,
   isDemo = false,
   bookId?: string,
@@ -356,7 +382,7 @@ export async function seedStandardAccounts(
   const existingAccounts = await getAccounts(userId, isDemo, bookId);
   const existingCodes = new Set(existingAccounts.map((a) => a.code));
 
-  const accountsToAdd = STANDARD_ACCOUNTS_TEMPLATE.filter((tmpl) => !existingCodes.has(tmpl.code));
+  const accountsToAdd = template.filter((tmpl) => !existingCodes.has(tmpl.code));
 
   if (accountsToAdd.length === 0) {
     return existingAccounts;
@@ -377,6 +403,30 @@ export async function seedStandardAccounts(
   }
 
   return [...existingAccounts, ...seeded].sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }));
+}
+
+/**
+ * Simple Starter Template Seeder: Seeds 13 plain-language business accounts.
+ */
+export async function seedSimpleAccounts(
+  userId: string,
+  isDemo = false,
+  bookId?: string,
+  entityId?: string
+): Promise<Account[]> {
+  return seedAccountsFromTemplate(SIMPLE_ACCOUNTS_TEMPLATE, userId, isDemo, bookId, entityId);
+}
+
+/**
+ * Full Chart Template Seeder: Seeds the full 26-account business chart (advanced).
+ */
+export async function seedStandardAccounts(
+  userId: string,
+  isDemo = false,
+  bookId?: string,
+  entityId?: string
+): Promise<Account[]> {
+  return seedAccountsFromTemplate(STANDARD_ACCOUNTS_TEMPLATE, userId, isDemo, bookId, entityId);
 }
 
 /**

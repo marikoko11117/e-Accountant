@@ -1,4 +1,12 @@
 import { useEffect, useState } from 'react';
+import {
+  CURRENCY_CHANGED_EVENT,
+  getPreferredCurrency,
+  normalizeCurrencyCode,
+  setPreferredCurrency,
+} from './userPreferences';
+
+export { normalizeCurrencyCode, getPreferredCurrency, setPreferredCurrency };
 
 export interface FormatMoneyOptions {
   minimumFractionDigits?: number;
@@ -36,46 +44,6 @@ export const COMMON_CURRENCIES: CurrencyOption[] = [
   { code: 'BRL', name: 'Brazilian Real', symbol: 'R$' },
 ];
 
-const CURRENCY_STORAGE_KEY = 'e_accountant_currency';
-const CURRENCY_CHANGED_EVENT = 'e_accountant_currency_changed';
-
-/**
- * Normalize a 3-letter ISO currency code, defaulting to 'USD'.
- */
-export function normalizeCurrencyCode(currency?: string | null): string {
-  const code = (currency || '').trim().toUpperCase();
-  return /^[A-Z]{3}$/.test(code) ? code : 'USD';
-}
-
-/**
- * Read the user's persisted base currency from localStorage (defaults to 'USD').
- */
-export function getPreferredCurrency(): string {
-  if (typeof window === 'undefined' || !window.localStorage) return 'USD';
-  try {
-    const saved = window.localStorage.getItem(CURRENCY_STORAGE_KEY);
-    return saved ? normalizeCurrencyCode(saved) : 'USD';
-  } catch {
-    return 'USD';
-  }
-}
-
-/**
- * Persist the user's base currency setting and notify listeners.
- */
-export function setPreferredCurrency(currency: string): string {
-  const normalized = normalizeCurrencyCode(currency);
-  if (typeof window !== 'undefined') {
-    try {
-      window.localStorage?.setItem(CURRENCY_STORAGE_KEY, normalized);
-      window.dispatchEvent(new CustomEvent(CURRENCY_CHANGED_EVENT, { detail: normalized }));
-    } catch {
-      // ignore storage errors
-    }
-  }
-  return normalized;
-}
-
 /**
  * React hook returning the active base currency and setter, staying synchronized across views.
  */
@@ -88,7 +56,7 @@ export function usePreferredCurrency(): [string, (code: string) => void] {
       setCurrency(detail ? normalizeCurrencyCode(detail) : getPreferredCurrency());
     };
     const handleStorage = (event: StorageEvent) => {
-      if (event.key === CURRENCY_STORAGE_KEY) {
+      if (!event.key || event.key.startsWith('e_accountant_currency')) {
         setCurrency(getPreferredCurrency());
       }
     };

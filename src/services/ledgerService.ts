@@ -2,6 +2,8 @@ import { JournalEntry, JournalLine } from '../types/journal';
 import { Account } from '../types/account';
 import { getJournalEntriesForAccount } from './journalService';
 import { toCents, fromCents } from '../utils/money';
+import { formatDisplayDate } from '../utils/dates';
+import type { DateFormatPreference } from '../utils/userPreferences';
 
 export interface LedgerLine {
   entryId: string;
@@ -201,14 +203,8 @@ export function buildTrialBalance(accounts: Account[]): {
 export { getJournalEntriesForAccount };
 
 /**
- * Format a date string as a readable date for display in the ledger.
+ * Format a date string using the user's preferred date format for display in the ledger.
  */
-export function formatLedgerDate(dateStr: string): string {
-  if (!dateStr) return '—';
-  try {
-    const d = new Date(dateStr + 'T00:00:00');
-    return d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: '2-digit' });
-  } catch {
-    return dateStr;
-  }
+export function formatLedgerDate(dateStr: string, format?: DateFormatPreference): string {
+  return formatDisplayDate(dateStr, format);
 }

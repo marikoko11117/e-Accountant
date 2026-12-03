@@ -1,6 +1,6 @@
 import { Account, AccountType } from '../types/account';
 import { JournalLine } from '../types/journal';
-import { STANDARD_ACCOUNTS_TEMPLATE } from '../services/accountService';
+import { STANDARD_ACCOUNTS_TEMPLATE, SIMPLE_ACCOUNTS_TEMPLATE } from '../services/accountService';
 import { fromCents } from '../utils/money';
 import { TranslationKey } from '../locales/translations';
 
@@ -37,8 +37,11 @@ export interface JournalTemplateDefinition {
   }) => Omit<JournalLine, 'id'>[];
 }
 
-// Verify preferred codes against STANDARD_ACCOUNTS_TEMPLATE from seedStandardAccounts()
-const SEEDED_CODES = new Set(STANDARD_ACCOUNTS_TEMPLATE.map((a) => a.code));
+// Verify preferred codes against seeded starter templates
+const SEEDED_CODES = new Set([
+  ...STANDARD_ACCOUNTS_TEMPLATE.map((a) => a.code),
+  ...SIMPLE_ACCOUNTS_TEMPLATE.map((a) => a.code),
+]);
 
 function verifiedCodes(codes: string[]): string[] {
   return codes.filter((c) => SEEDED_CODES.has(c));
@@ -111,7 +114,7 @@ export const JOURNAL_TEMPLATES: JournalTemplateDefinition[] = [
       role: 'debit',
       labelKey: 'journal.tpl.moneyOut.primary',
       accountTypes: ['expense'],
-      preferredCodes: verifiedCodes(['5070', '5040', '5010', '5030', '5020', '5050', '5060']),
+      preferredCodes: verifiedCodes(['5070', '5020', '5040', '5010', '5030', '5050', '5060']),
     },
     secondaryField: {
       role: 'credit',
@@ -226,7 +229,7 @@ export const JOURNAL_TEMPLATES: JournalTemplateDefinition[] = [
       role: 'debit',
       labelKey: 'journal.tpl.boughtOnCredit.primary',
       accountTypes: ['expense'],
-      preferredCodes: verifiedCodes(['5070', '5040', '5010', '5030', '5050']),
+      preferredCodes: verifiedCodes(['5070', '5020', '5040', '5010', '5030', '5050']),
     },
     secondaryField: {
       role: 'credit',

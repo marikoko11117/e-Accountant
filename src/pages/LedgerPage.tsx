@@ -27,6 +27,7 @@ import {
   usePreferredCurrency,
 } from '../utils/money';
 import { todayLocalISO } from '../utils/dates';
+import { usePreferredDateFormat } from '../utils/userPreferences';
 import { useBooksData } from '../hooks/useBooksData';
 
 function escapeCsvCell(value: string | number): string {
@@ -41,6 +42,7 @@ export const LedgerPage: React.FC = () => {
   const { t } = useLanguage();
   const { user, isDemo } = useAuth();
   const [currency] = usePreferredCurrency();
+  const [dateFormat] = usePreferredDateFormat();
   const [searchParams] = useSearchParams();
   const requestedAccountId = searchParams.get('accountId') || '';
 
@@ -197,7 +199,7 @@ export const LedgerPage: React.FC = () => {
         className="grid grid-cols-[110px_130px_1fr_110px_110px_130px] items-center px-4 border-b border-slate-100 dark:border-slate-800/60 hover:bg-slate-50/60 dark:hover:bg-slate-800/30 transition-colors text-xs font-mono"
       >
         <span className="text-slate-500 font-sans whitespace-nowrap truncate">
-          {formatLedgerDate(line.entryDate)}
+          {formatLedgerDate(line.entryDate, dateFormat)}
         </span>
         <span className="text-brand-600 dark:text-brand-400 font-bold truncate">
           {line.entryNumber}

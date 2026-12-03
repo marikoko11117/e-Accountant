@@ -14,6 +14,7 @@ export interface AppearanceConfig {
   surfaceStyle: SurfaceStyle;
   accentColor: string; // e.g. '#f7931e' (Default: Tangerine Amber)
   accentHue: number; // 0 - 360
+  textColor?: string | null; // null = Theme Default (Auto)
   shadowDepth: ShadowDepth;
   glassBlur: number; // in px
   enableBackgroundRibbons: boolean;
@@ -80,11 +81,28 @@ export const ACCENT_PRESETS: AccentPresetSwatch[] = [
   { name: 'Crimson Rose', hex: '#e11d48', hue: 347 },
 ];
 
+export interface TextColorPresetSwatch {
+  name: string;
+  hex: string;
+}
+
+export const TEXT_COLOR_PRESETS: TextColorPresetSwatch[] = [
+  { name: 'Slate Ink', hex: '#1b2235' },
+  { name: 'Pure Black', hex: '#0f172a' },
+  { name: 'Midnight Navy', hex: '#1e3a8a' },
+  { name: 'Forest Ink', hex: '#14532d' },
+  { name: 'Warm Espresso', hex: '#451a03' },
+  { name: 'Crisp Ivory', hex: '#f8fafc' },
+  { name: 'Soft Lavender', hex: '#e9d5ff' },
+  { name: 'Warm Cream', hex: '#fef3c7' },
+];
+
 export const DEFAULT_APPEARANCE_CONFIG: AppearanceConfig = {
   preset: 'neomorph-porcelain',
   surfaceStyle: 'neomorphic',
   accentColor: '#f7931e',
   accentHue: 32,
+  textColor: null,
   shadowDepth: 'medium',
   glassBlur: 0,
   enableBackgroundRibbons: false,

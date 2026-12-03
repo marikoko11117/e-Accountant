@@ -1,3 +1,10 @@
+import {
+  type DateFormatPreference,
+  getFiscalYearStartMonth,
+  getPreferredDateFormat,
+  normalizeFiscalMonth,
+} from './userPreferences';
+
 /**
  * Local-timezone date helpers.
  * Avoids `new Date().toISOString().slice(0, 10)`, which shifts dates around UTC midnight.
@@ -22,6 +29,23 @@ export function formatLocalDateISO(date: Date = new Date()): string {
  */
 export function todayLocalISO(): string {
   return formatLocalDateISO(new Date());
+}
+
+/**
+ * Format an ISO YYYY-MM-DD (or ISO timestamp prefix) according to the user's preferred date format
+ * without timezone shifting.
+ */
+export function formatDisplayDate(
+  isoDate?: string | null,
+  format: DateFormatPreference = getPreferredDateFormat()
+): string {
+  if (!isoDate || typeof isoDate !== 'string') return '—';
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(isoDate.trim());
+  if (!match) return isoDate;
+  const [, yyyy, mm, dd] = match;
+  if (format === 'MM/DD/YYYY') return `${mm}/${dd}/${yyyy}`;
+  if (format === 'DD/MM/YYYY') return `${dd}/${mm}/${yyyy}`;
+  return `${yyyy}-${mm}-${dd}`;
 }
 
 /**
@@ -64,20 +88,49 @@ export function getCurrentMonthBounds(refDate: Date = new Date()): { start: stri
 }
 
 /**
- * Return { start, end } YYYY-MM-DD bounds for a given calendar year.
+ * Return { start, end } YYYY-MM-DD bounds for a fiscal year whose starting calendar year is `startYear`
+ * and starting month is `fiscalStartMonth` (1-12).
  */
-export function getYearPeriodBounds(year: number): { start: string; end: string } {
-  return {
-    start: `${year}-01-01`,
-    end: `${year}-12-31`,
-  };
+export function getYearPeriodBounds(
+  startYear: number,
+  fiscalStartMonth = 1
+): { start: string; end: string } {
+  const startMonth = normalizeFiscalMonth(fiscalStartMonth);
+  if (startMonth === 1) {
+    return {
+      start: `${startYear}-01-01`,
+      end: `${startYear}-12-31`,
+    };
+  }
+  const monthIdx0 = startMonth - 1;
+  const start = formatLocalDateISO(new Date(startYear, monthIdx0, 1));
+  const end = formatLocalDateISO(new Date(startYear + 1, monthIdx0, 0));
+  return { start, end };
 }
 
 /**
- * Return { start, end } YYYY-MM-DD bounds for the current local year.
+ * Return { start, end } YYYY-MM-DD bounds for the fiscal year containing `refDate`.
  */
-export function getCurrentYearBounds(refDate: Date = new Date()): { start: string; end: string } {
-  return getYearPeriodBounds(refDate.getFullYear());
+export function getFiscalYearBoundsForDate(
+  refDate: Date = new Date(),
+  fiscalStartMonth: number = getFiscalYearStartMonth()
+): { start: string; end: string; startYear: number } {
+  const startMonth = normalizeFiscalMonth(fiscalStartMonth);
+  const refMonth = refDate.getMonth() + 1;
+  const startYear = refMonth >= startMonth ? refDate.getFullYear() : refDate.getFullYear() - 1;
+  const bounds = getYearPeriodBounds(startYear, startMonth);
+  return { ...bounds, startYear };
+}
+
+/**
+ * Return { start, end } YYYY-MM-DD bounds for the current fiscal year (defaults to user's preference).
+ */
+export function getCurrentYearBounds(
+  refDate: Date = new Date(),
+  fiscalStartMonth: number = getFiscalYearStartMonth()
+): { start: string; end: string } {
+  const { start, end } = getFiscalYearBoundsForDate(refDate, fiscalStartMonth);
+  return { start, end };
 }
 
 /**

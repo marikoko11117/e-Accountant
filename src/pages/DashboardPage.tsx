@@ -17,6 +17,8 @@ import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useBooksData } from '../hooks/useBooksData';
 import { formatMoney, fromCents, toCents, usePreferredCurrency } from '../utils/money';
+import { formatDisplayDate } from '../utils/dates';
+import { useFiscalYearStartMonth, usePreferredDateFormat } from '../utils/userPreferences';
 import {
   HealthPeriod,
   computeFinancialHealth,
@@ -40,6 +42,8 @@ export const DashboardPage: React.FC = () => {
   const { user } = useAuth();
   const { t } = useLanguage();
   const [currency] = usePreferredCurrency();
+  const [fiscalYearStartMonth] = useFiscalYearStartMonth();
+  const [dateFormat] = usePreferredDateFormat();
   const {
     accounts,
     entries,
@@ -67,9 +71,10 @@ export const DashboardPage: React.FC = () => {
     () =>
       computeFinancialHealth(accounts, entries, period, {
         currency,
+        fiscalYearStartMonth,
         translate: t,
       }),
-    [accounts, entries, period, currency, t]
+    [accounts, entries, period, currency, fiscalYearStartMonth, t]
   );
 
   const { cashOnHand, netIncomePeriod, owedToYou, youOwe, hasReceivables } = useMemo(() => {
@@ -84,7 +89,13 @@ export const DashboardPage: React.FC = () => {
       .filter((a) => a.type === 'liability')
       .reduce((sum, a) => sum + signedLiabilityCents(a), 0);
 
-    const { netIncomeCents } = computePeriodIncomeExpense(accounts, entries, period);
+    const { netIncomeCents } = computePeriodIncomeExpense(
+      accounts,
+      entries,
+      period,
+      undefined,
+      fiscalYearStartMonth
+    );
 
     return {
       cashOnHand: fromCents(cashCents),
@@ -93,7 +104,7 @@ export const DashboardPage: React.FC = () => {
       youOwe: fromCents(liabCents),
       hasReceivables: recAccounts.length > 0,
     };
-  }, [accounts, entries, period]);
+  }, [accounts, entries, period, fiscalYearStartMonth]);
 
   const booksCheckSummary = useMemo(
     () => computeTrialBalance(accounts, entries, 'all'),
@@ -489,7 +500,7 @@ export const DashboardPage: React.FC = () => {
                         {entry.entryNumber}
                       </span>
                       <span className="text-xs text-slate-500 dark:text-slate-400 font-mono">
-                        {entry.entryDate}
+                        {formatDisplayDate(entry.entryDate, dateFormat)}
                       </span>
                       {isVoided && (
                         <span className="px-2 py-0.5 rounded text-xs font-semibold bg-rose-500/15 text-rose-700 dark:text-rose-300">

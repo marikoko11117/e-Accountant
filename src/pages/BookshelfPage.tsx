@@ -33,7 +33,7 @@ import {
   BookDeleteSummary,
 } from '../services/bookService';
 import { getJournalEntries } from '../services/journalService';
-import { seedStandardAccounts } from '../services/accountService';
+import { seedSimpleAccounts } from '../services/accountService';
 import { Modal } from '../components/common/Modal';
 import { formatMoney } from '../utils/formatMoney';
 
@@ -182,7 +182,7 @@ export const BookshelfPage: React.FC = () => {
         isDemo
       );
 
-      await seedStandardAccounts(user.uid, isDemo, createdBook.id, entityIdToUse);
+      await seedSimpleAccounts(user.uid, isDemo, createdBook.id, entityIdToUse);
 
       setShowOpenBooksModal(false);
       navigate(`/books/${createdBook.id}`);
@@ -705,7 +705,7 @@ export const BookshelfPage: React.FC = () => {
                   <div className="p-3 rounded-2xl neo-inset flex items-center gap-2.5 text-xs">
                     <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                     <span className="font-medium text-slate-700 dark:text-slate-300">
-                      Includes 22 Standard Chart of Accounts automatically (Assets, Liabilities, Equity, Income &amp; Expenses).
+                      Includes 13 Starter Accounts automatically (Checking, Cash, Receivables, Payables, Equity, Income &amp; Expenses).
                     </span>
                   </div>
 

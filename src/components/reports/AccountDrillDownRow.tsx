@@ -5,6 +5,8 @@ import { Account } from '../../types/account';
 import { JournalEntry } from '../../types/journal';
 import { formatAccountingCredit, formatMoney } from '../../utils/formatMoney';
 import { getCurrencySymbol } from '../../utils/money';
+import { formatDisplayDate } from '../../utils/dates';
+import { DateFormatPreference, usePreferredDateFormat } from '../../utils/userPreferences';
 
 interface AccountDrillDownRowProps {
   account: Account;
@@ -16,6 +18,7 @@ interface AccountDrillDownRowProps {
   prefixNegative?: boolean;
   accentColor?: 'emerald' | 'amber' | 'purple' | 'rose' | 'brand' | 'blue';
   currency?: string;
+  dateFormat?: DateFormatPreference;
 }
 
 export const AccountDrillDownRow: React.FC<AccountDrillDownRowProps> = ({
@@ -28,7 +31,10 @@ export const AccountDrillDownRow: React.FC<AccountDrillDownRowProps> = ({
   prefixNegative = false,
   accentColor = 'brand',
   currency = 'USD',
+  dateFormat,
 }) => {
+  const [preferredDateFormat] = usePreferredDateFormat();
+  const activeDateFormat = dateFormat || preferredDateFormat;
   // Find all active journal transactions that reference this account
   const matchingTransactions = useMemo(() => {
     const list: Array<{
@@ -147,7 +153,7 @@ export const AccountDrillDownRow: React.FC<AccountDrillDownRowProps> = ({
             {formattedAmount}
           </span>
 
-          <span className="text-[10px] text-brand-600 dark:text-brand-400 opacity-0 group-hover:opacity-100 transition-opacity font-semibold hidden sm:inline">
+          <span className="text-[10px] text-brand-600 dark:text-brand-400 font-semibold hidden sm:inline">
             {isExpanded ? 'Collapse' : 'Drill down'}
           </span>
         </div>
@@ -213,7 +219,7 @@ export const AccountDrillDownRow: React.FC<AccountDrillDownRowProps> = ({
                       className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors"
                     >
                       <td className="py-2 px-2.5 font-sans text-slate-500 whitespace-nowrap">
-                        {tx.entryDate}
+                        {formatDisplayDate(tx.entryDate, activeDateFormat)}
                       </td>
 
                       <td className="py-2 px-2.5 font-bold text-brand-600 dark:text-brand-400 whitespace-nowrap">

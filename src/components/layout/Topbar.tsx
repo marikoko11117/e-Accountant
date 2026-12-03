@@ -114,10 +114,14 @@ export const Topbar: React.FC<TopbarProps> = ({
             {t(getPageTitleKey(location.pathname))}
           </h2>
           <span
-            className={`hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold whitespace-nowrap ${
-              syncMode === 'cloud'
-                ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-                : 'neo-inset text-slate-600 dark:text-slate-300'
+            className={`${
+              syncMode === 'demo' ? 'inline-flex' : 'hidden md:inline-flex'
+            } items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold whitespace-nowrap ${
+              syncMode === 'demo'
+                ? 'bg-amber-500/15 text-amber-800 dark:text-amber-200 border border-amber-500/40'
+                : syncMode === 'cloud'
+                  ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                  : 'neo-inset text-slate-600 dark:text-slate-300'
             }`}
             title={
               syncMode === 'demo'
@@ -134,7 +138,7 @@ export const Topbar: React.FC<TopbarProps> = ({
             )}
             <span>
               {syncMode === 'demo'
-                ? t('sync.demoDeviceOnly')
+                ? t('auth.demoActiveBadge')
                 : syncMode === 'local'
                   ? t('sync.localDeviceOnly')
                   : t('sync.cloudSynced')}

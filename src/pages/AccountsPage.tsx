@@ -20,12 +20,14 @@ import { useLanguage } from '../context/LanguageContext';
 import { useBooksData } from '../hooks/useBooksData';
 import { Account, AccountType, ACCOUNT_TYPE_CONFIG } from '../types/account';
 import {
+  CONTRA_ACCOUNT_CODES,
   createAccount,
   updateAccount,
   archiveAccount,
   unarchiveAccount,
   checkAccountTransactions,
   deleteAccount,
+  seedSimpleAccounts,
   seedStandardAccounts,
 } from '../services/accountService';
 import { AccountFormModal } from '../components/accounts/AccountFormModal';
@@ -64,12 +66,17 @@ export const AccountsPage: React.FC = () => {
 
   const [isSeeding, setIsSeeding] = useState(false);
   const [seedSuccessBanner, setSeedSuccessBanner] = useState(false);
+  const [showAdvancedAccounts, setShowAdvancedAccounts] = useState(false);
 
-  const handleSeedStandard = async () => {
+  const handleSeedPreset = async (preset: 'simple' | 'standard') => {
     if (!user) return;
     try {
       setIsSeeding(true);
-      await seedStandardAccounts(user.uid, isDemo);
+      if (preset === 'standard') {
+        await seedStandardAccounts(user.uid, isDemo);
+      } else {
+        await seedSimpleAccounts(user.uid, isDemo);
+      }
       await refreshBooksData();
       setSeedSuccessBanner(true);
       setTimeout(() => setSeedSuccessBanner(false), 5000);
@@ -133,8 +140,9 @@ export const AccountsPage: React.FC = () => {
     await refreshBooksData();
   };
 
-  const filteredAccounts = useMemo(() => {
-    return accounts.filter((acc) => {
+  const { filteredAccounts, hiddenContraCount } = useMemo(() => {
+    let hiddenCount = 0;
+    const list = accounts.filter((acc) => {
       if (selectedType !== 'all' && acc.type !== selectedType) return false;
       if (statusFilter === 'active' && acc.status !== 'active') return false;
       if (statusFilter === 'archived' && acc.status !== 'archived') return false;
@@ -145,9 +153,14 @@ export const AccountsPage: React.FC = () => {
         const matchesDesc = (acc.description || '').toLowerCase().includes(q);
         if (!matchesCode && !matchesName && !matchesDesc) return false;
       }
+      if (!showAdvancedAccounts && CONTRA_ACCOUNT_CODES.has(acc.code)) {
+        hiddenCount += 1;
+        return false;
+      }
       return true;
     });
-  }, [accounts, selectedType, statusFilter, searchQuery]);
+    return { filteredAccounts: list, hiddenContraCount: hiddenCount };
+  }, [accounts, selectedType, statusFilter, searchQuery, showAdvancedAccounts]);
 
   // Hierarchical flat sheet order: root accounts followed cleanly by indented child accounts
   const sheetRows = useMemo(() => {
@@ -257,15 +270,25 @@ export const AccountsPage: React.FC = () => {
 
         <div className="flex flex-wrap items-center gap-2">
           {accounts.length === 0 && (
-            <button
-              type="button"
-              onClick={handleSeedStandard}
-              disabled={isSeeding}
-              className="neo-btn min-h-[40px] inline-flex items-center space-x-2 px-3.5 py-2 text-xs font-semibold text-brand-600 dark:text-brand-400 disabled:opacity-60"
-            >
-              {isSeeding ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
-              <span>{t('accounts.seedStandard')}</span>
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => void handleSeedPreset('simple')}
+                disabled={isSeeding}
+                className="neo-btn min-h-[40px] inline-flex items-center space-x-2 px-3.5 py-2 text-xs font-semibold text-brand-600 dark:text-brand-400 disabled:opacity-60"
+              >
+                {isSeeding ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
+                <span>{t('accounts.seedSimple')}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleSeedPreset('standard')}
+                disabled={isSeeding}
+                className="neo-btn min-h-[40px] inline-flex items-center space-x-2 px-3.5 py-2 text-xs font-semibold text-slate-600 dark:text-slate-300 disabled:opacity-60"
+              >
+                <span>{t('accounts.seedFullAdvanced')}</span>
+              </button>
+            </>
           )}
 
           <button
@@ -360,8 +383,33 @@ export const AccountsPage: React.FC = () => {
               <span className="hidden sm:inline">{t('accounts.seriesView')}</span>
             </button>
           </div>
+
+          <label className="inline-flex items-center gap-2 px-2.5 py-1.5 min-h-[40px] rounded-xl neo-inset text-xs font-medium text-slate-700 dark:text-slate-300 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={showAdvancedAccounts}
+              onChange={(e) => setShowAdvancedAccounts(e.target.checked)}
+              className="w-3.5 h-3.5 rounded text-brand-600 focus:ring-brand-500"
+            />
+            <span>{t('accounts.showAdvanced')}</span>
+          </label>
         </div>
       </div>
+
+      {!showAdvancedAccounts && hiddenContraCount > 0 && (
+        <div className="flex items-center justify-between gap-2 px-3.5 py-2 rounded-xl neo-inset text-xs text-slate-500 dark:text-slate-400">
+          <span>
+            {t('accounts.hiddenAdvancedHint').replace('{count}', String(hiddenContraCount))}
+          </span>
+          <button
+            type="button"
+            onClick={() => setShowAdvancedAccounts(true)}
+            className="font-semibold text-brand-600 dark:text-brand-400 hover:underline"
+          >
+            {t('accounts.showAdvanced')}
+          </button>
+        </div>
+      )}
 
       {/* Main Content */}
       {loading ? (
@@ -371,10 +419,14 @@ export const AccountsPage: React.FC = () => {
         </div>
       ) : filteredAccounts.length === 0 ? (
         <EmptyAccountsState
+          description={t('accounts.seedSimpleDesc')}
           onAction={() => openNewModal()}
-          secondaryActionLabel={isSeeding ? t('common.loading') : t('accounts.seedStandard')}
-          onSecondaryAction={handleSeedStandard}
+          secondaryActionLabel={isSeeding ? t('common.loading') : t('accounts.seedSimple')}
+          onSecondaryAction={() => void handleSeedPreset('simple')}
           secondaryDisabled={isSeeding}
+          extraActionLabel={isSeeding ? undefined : t('accounts.seedFullAdvanced')}
+          onExtraAction={() => void handleSeedPreset('standard')}
+          extraDisabled={isSeeding}
         />
       ) : viewMode === 'shelves' ? (
         <SubfolderShelfView

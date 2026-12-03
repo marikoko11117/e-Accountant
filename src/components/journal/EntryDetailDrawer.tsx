@@ -15,6 +15,8 @@ import {
 import { JournalEntry } from '../../types/journal';
 import { Modal } from '../common/Modal';
 import { formatMoney } from '../../utils/money';
+import { formatDisplayDate } from '../../utils/dates';
+import { usePreferredDateFormat } from '../../utils/userPreferences';
 import { useLanguage } from '../../context/LanguageContext';
 
 export interface EntryDetailDrawerProps {
@@ -39,6 +41,7 @@ export const EntryDetailDrawer: React.FC<EntryDetailDrawerProps> = ({
   onDuplicateEntry,
 }) => {
   const { t } = useLanguage();
+  const [dateFormat] = usePreferredDateFormat();
 
   const [isEditingMeta, setIsEditingMeta] = useState(false);
   const [metaDesc, setMetaDesc] = useState('');
@@ -162,7 +165,7 @@ export const EntryDetailDrawer: React.FC<EntryDetailDrawerProps> = ({
                 )}
               </div>
               <div className="text-xs text-slate-500 dark:text-slate-400 flex flex-wrap items-center gap-2">
-                <span>{entry.entryDate}</span>
+                <span>{formatDisplayDate(entry.entryDate, dateFormat)}</span>
                 {entry.referenceNumber && (
                   <>
                     <span aria-hidden="true">·</span>
@@ -203,7 +206,7 @@ export const EntryDetailDrawer: React.FC<EntryDetailDrawerProps> = ({
                 )}
                 {entry.voidedAt && (
                   <p className="text-[11px] opacity-80">
-                    {t('journal.drawerVoidedAt')}: {entry.voidedAt.slice(0, 10)}
+                    {t('journal.drawerVoidedAt')}: {formatDisplayDate(entry.voidedAt, dateFormat)}
                   </p>
                 )}
               </div>
@@ -417,7 +420,7 @@ export const EntryDetailDrawer: React.FC<EntryDetailDrawerProps> = ({
                           {item.action}
                         </span>
                         <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
-                          {item.timestamp?.slice(0, 10)}
+                          {formatDisplayDate(item.timestamp, dateFormat)}
                         </span>
                       </div>
                       <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5">

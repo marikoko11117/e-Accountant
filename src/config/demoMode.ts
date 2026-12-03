@@ -1,4 +1,6 @@
-const MOCK_STORAGE_PREFIXES = [
+import { IS_MOBILE_ONLY } from './mobileMode';
+
+export const USER_STORAGE_PREFIXES = [
   'e_accountant_entities_',
   'e_accountant_books_',
   'e_accountant_coa_rules_',
@@ -9,30 +11,33 @@ const MOCK_STORAGE_PREFIXES = [
   'e_accountant_statement_',
   'e_accountant_recurring_',
   'e_accountant_period_locks_',
+  'e_accountant_journal_meta_',
+  'e_accountant_currency_',
+  'e_accountant_fiscal_month_',
+  'e_accountant_date_format_',
 ];
 
 const BOOT_CLEANED_SESSION_KEY = 'e_accountant_demo_clean_boot_v1';
 
 /**
- * Native Local-Only Mode flag: all user profiles, PINs, books, receipts,
- * and journal entries stay strictly on-device with zero cloud syncing.
+ * Local-Only Mode applies strictly to offline mobile-only builds (Android APK).
+ * Standard web sessions use Firebase Cloud Auth & Firestore unless in Demo Mode.
  */
 export function isLocalOnlyMode(): boolean {
-  return true;
+  return IS_MOBILE_ONLY;
 }
 
 /**
  * Checks the VITE_ENABLE_DEMO_MODE environment variable.
- * Accepts boolean-like string 'true' (case-insensitive).
+ * Demo mode is enabled strictly when VITE_ENABLE_DEMO_MODE === 'true'.
  */
 export function isDemoModeEnabled(): boolean {
-  const raw = import.meta.env.VITE_ENABLE_DEMO_MODE;
-  return String(raw).toLowerCase() === 'true';
+  return Boolean(import.meta.env && import.meta.env.VITE_ENABLE_DEMO_MODE === 'true');
 }
 
 /**
- * Explicitly clears Demo Tester / transient sandbox state in localStorage
- * while preserving user-created local accounts and non-ledger preferences.
+ * Explicitly clears Demo Tester sandbox keys in localStorage
+ * while preserving user accounts and unrelated preferences.
  */
 export function clearDemoMockDatabases(targetUid = 'demo-tester-01'): void {
   if (typeof window === 'undefined' || !window.localStorage) return;
@@ -43,7 +48,9 @@ export function clearDemoMockDatabases(targetUid = 'demo-tester-01'): void {
       const key = window.localStorage.key(i);
       if (
         key &&
-        MOCK_STORAGE_PREFIXES.some((prefix) => key === `${prefix}${targetUid}` || key.startsWith(`${prefix}demo`))
+        USER_STORAGE_PREFIXES.some(
+          (prefix) => key === `${prefix}${targetUid}` || key.startsWith(`${prefix}demo`)
+        )
       ) {
         keysToRemove.push(key);
       }
@@ -55,9 +62,63 @@ export function clearDemoMockDatabases(targetUid = 'demo-tester-01'): void {
 }
 
 /**
- * Runs on initial application load: when VITE_ENABLE_DEMO_MODE is true,
- * purges Demo Tester sandbox keys once per browser session boot
- * without touching saved local practitioner profiles.
+ * Removes all localStorage keys belonging to a user (accounts, journal, books, meta,
+ * preferences, demo user, and onboarding wizard state).
+ */
+export function clearAllUserLocalData(
+  uid: string,
+  options: { includeDemoAndWizard?: boolean } = { includeDemoAndWizard: true }
+): number {
+  if (typeof window === 'undefined' || !window.localStorage) return 0;
+
+  let removed = 0;
+  try {
+    const keysToRemove = new Set<string>();
+    for (const prefix of USER_STORAGE_PREFIXES) {
+      keysToRemove.add(`${prefix}${uid}`);
+    }
+    for (let i = 0; i < window.localStorage.length; i++) {
+      const key = window.localStorage.key(i);
+      if (!key) continue;
+      if (
+        USER_STORAGE_PREFIXES.some((prefix) => key === `${prefix}${uid}`) ||
+        key.startsWith(`e_accountant_panel_${uid}_`) ||
+        key.startsWith(`e_accountant_notes_${uid}_`)
+      ) {
+        keysToRemove.add(key);
+      }
+    }
+
+    keysToRemove.forEach((key) => {
+      if (window.localStorage.getItem(key) !== null) {
+        window.localStorage.removeItem(key);
+        removed += 1;
+      }
+    });
+
+    if (options.includeDemoAndWizard !== false) {
+      const extraKeys = [
+        'e_accountant_demo_user',
+        'e_accountant_wizard_done',
+        'e_accountant_tour_done_v1',
+        'e_accountant_currency',
+      ];
+      for (const k of extraKeys) {
+        if (window.localStorage.getItem(k) !== null) {
+          window.localStorage.removeItem(k);
+          removed += 1;
+        }
+      }
+    }
+  } catch (err) {
+    console.warn('Unable to clear user localStorage keys:', err);
+  }
+  return removed;
+}
+
+/**
+ * Runs on initial application load: when VITE_ENABLE_DEMO_MODE is 'true',
+ * purges Demo Tester sandbox keys once per browser session boot.
  */
 export function ensureCleanDemoBootState(): void {
   if (!isDemoModeEnabled()) return;
@@ -83,13 +144,10 @@ export interface WorkspaceBackupBundle {
   stores: Record<string, unknown>;
 }
 
-/**
- * Exports all local-only bookkeeping stores for the specified UID as portable JSON.
- */
 export function buildLocalWorkspaceBackup(userId: string, userLabel: string): WorkspaceBackupBundle {
   const stores: Record<string, unknown> = {};
   if (typeof window !== 'undefined' && window.localStorage) {
-    MOCK_STORAGE_PREFIXES.forEach((prefix) => {
+    USER_STORAGE_PREFIXES.forEach((prefix) => {
       const key = `${prefix}${userId}`;
       const raw = window.localStorage.getItem(key);
       if (raw) {
@@ -110,9 +168,6 @@ export function buildLocalWorkspaceBackup(userId: string, userLabel: string): Wo
   };
 }
 
-/**
- * Restores a JSON backup bundle cleanly into the active local practitioner's device storage.
- */
 export function restoreLocalWorkspaceBackup(
   userId: string,
   jsonText: string
@@ -123,7 +178,7 @@ export function restoreLocalWorkspaceBackup(
   }
 
   let restoredKeys = 0;
-  for (const prefix of MOCK_STORAGE_PREFIXES) {
+  for (const prefix of USER_STORAGE_PREFIXES) {
     if (prefix in parsed.stores) {
       const val = parsed.stores[prefix];
       localStorage.setItem(

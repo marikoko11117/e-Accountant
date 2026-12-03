@@ -31,16 +31,89 @@ export function hexToRgb(hex: string): RGBColor {
 }
 
 /**
- * Return high-contrast ink (#170933 or #ffffff) for solid accent surfaces (WCAG AA+)
+ * Normalize #rgb or #rrggbb hex string to lowercase #rrggbb, or return null if invalid.
  */
-export function getContrastInk(hex: string): '#170933' | '#ffffff' {
+export function normalizeHexColor(hex?: string | null): string | null {
+  if (!hex || typeof hex !== 'string') return null;
+  const trimmed = hex.trim();
+  if (/^#[0-9a-fA-F]{6}$/.test(trimmed)) {
+    return trimmed.toLowerCase();
+  }
+  if (/^#[0-9a-fA-F]{3}$/.test(trimmed)) {
+    const [, r, g, b] = trimmed.toLowerCase();
+    return `#${r}${r}${g}${g}${b}${b}`;
+  }
+  return null;
+}
+
+/**
+ * Compute WCAG relative luminance (0 to 1) for a hex color.
+ */
+export function getRelativeLuminance(hex: string): number {
   const { r, g, b } = hexToRgb(hex);
   const toLinear = (c: number) => {
     const s = c / 255;
     return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
   };
-  const luminance = 0.2126 * toLinear(r) + 0.7152 * toLinear(g) + 0.0722 * toLinear(b);
-  return luminance > 0.30 ? '#170933' : '#ffffff';
+  return 0.2126 * toLinear(r) + 0.7152 * toLinear(g) + 0.0722 * toLinear(b);
+}
+
+/**
+ * Compute WCAG 2.1 contrast ratio between two hex colors (1 to 21).
+ */
+export function getContrastRatio(hexA: string, hexB: string): number {
+  const lumA = getRelativeLuminance(hexA);
+  const lumB = getRelativeLuminance(hexB);
+  const lighter = Math.max(lumA, lumB);
+  const darker = Math.min(lumA, lumB);
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+/**
+ * Mix two hex colors linearly by weight (0 = all hexA, 1 = all hexB).
+ */
+export function mixHexColors(hexA: string, hexB: string, weightB: number): string {
+  const a = hexToRgb(hexA);
+  const b = hexToRgb(hexB);
+  const t = Math.max(0, Math.min(1, weightB));
+  const r = Math.round(a.r * (1 - t) + b.r * t);
+  const g = Math.round(a.g * (1 - t) + b.g * t);
+  const bl = Math.round(a.b * (1 - t) + b.b * t);
+  return `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${bl.toString(16).padStart(2, '0')}`;
+}
+
+/**
+ * Derive a muted secondary text color that harmonizes with primary text and surface background.
+ */
+export function deriveSecondaryTextColor(primaryHex: string, surfaceHex: string): string {
+  return mixHexColors(primaryHex, surfaceHex, 0.34);
+}
+
+/**
+ * Return the active surface hex for a given appearance configuration.
+ */
+export function getThemeSurfaceHex(config: AppearanceConfig): string {
+  if (config.preset === 'neomorph-amber') return '#f7941d';
+  if (config.preset === 'neomorph-dark' || config.themeMode === 'dark') return '#1e0d42';
+  return '#f7f8fc';
+}
+
+/**
+ * Return the effective primary text color (custom override or preset default).
+ */
+export function getEffectiveTextColor(config: AppearanceConfig): string {
+  const custom = normalizeHexColor(config.textColor);
+  if (custom) return custom;
+  if (config.preset === 'neomorph-amber') return '#170933';
+  if (config.preset === 'neomorph-dark' || config.themeMode === 'dark') return '#f7f5ff';
+  return '#1b2235';
+}
+
+/**
+ * Return high-contrast ink (#170933 or #ffffff) for solid accent surfaces (WCAG AA+)
+ */
+export function getContrastInk(hex: string): '#170933' | '#ffffff' {
+  return getRelativeLuminance(hex) > 0.30 ? '#170933' : '#ffffff';
 }
 
 /**
@@ -257,4 +330,18 @@ export function applyAppearanceToDOM(config: AppearanceConfig): void {
     '--glass-border',
     isDarkTheme ? 'rgba(178, 158, 232, 0.1)' : 'transparent'
   );
+
+  // 4. Optional User Text Colour Override
+  const customTextColor = normalizeHexColor(config.textColor);
+  if (customTextColor) {
+    const surfaceHex = getThemeSurfaceHex(config);
+    root.classList.add('has-custom-text-color');
+    root.style.setProperty('--neo-text-primary', customTextColor);
+    root.style.setProperty(
+      '--neo-text-secondary',
+      deriveSecondaryTextColor(customTextColor, surfaceHex)
+    );
+  } else {
+    root.classList.remove('has-custom-text-color');
+  }
 }

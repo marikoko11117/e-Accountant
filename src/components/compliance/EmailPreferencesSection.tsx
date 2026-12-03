@@ -8,6 +8,8 @@ export const EmailPreferencesSection: React.FC = () => {
   const [unsubscribedAll, setUnsubscribedAll] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
 
+  const operatorName = BUSINESS_DETAILS.tradingName || BUSINESS_DETAILS.legalName || 'e-Accountant';
+
   const handleSave = () => {
     setSavedNotice(true);
     setTimeout(() => setSavedNotice(false), 2500);
@@ -28,10 +30,10 @@ export const EmailPreferencesSection: React.FC = () => {
         </div>
         <div>
           <h2 className="text-sm font-bold text-slate-900 dark:text-white">
-            Email & Notification Governance
+            Email &amp; Notification Preferences
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            Requirement #18: Transparent 1-click unsubscribe mechanisms on all communications.
+            Manage optional product updates and security notifications.
           </p>
         </div>
       </div>
@@ -46,10 +48,10 @@ export const EmailPreferencesSection: React.FC = () => {
           />
           <div>
             <span className="font-semibold text-slate-900 dark:text-white block">
-              Essential Security & Transactional Alerts (Mandatory)
+              Essential Security &amp; Transactional Alerts
             </span>
             <span className="text-slate-500 dark:text-slate-400">
-              Password resets, suspicious login notifications, and system status notices. (Cannot be disabled).
+              Password resets, verification emails, and account security notices.
             </span>
           </div>
         </label>
@@ -66,33 +68,33 @@ export const EmailPreferencesSection: React.FC = () => {
           />
           <div>
             <span className="font-semibold text-slate-900 dark:text-white block">
-              Feature Announcements & Accounting Best Practice Guides
+              Product Updates &amp; Release Notes
             </span>
             <span className="text-slate-500 dark:text-slate-400">
-              Optional periodic product tips. Every email sent includes a direct 1-click unsubscribe footer.
+              Optional periodic release updates with 1-click unsubscribe.
             </span>
           </div>
         </label>
       </div>
 
-      {/* Unsubscribe Demo Box */}
       <div className="p-3.5 rounded-2xl bg-slate-100 dark:bg-slate-800 text-xs text-slate-600 dark:text-slate-300 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
         <div>
-          <span className="font-semibold block text-slate-800 dark:text-slate-200">
-            Simulated Email Footer Preview:
-          </span>
-          <span className="text-[11px] text-slate-400">
-            "{BUSINESS_DETAILS.tradingName} • {BUSINESS_DETAILS.registeredAddress} • "
+          <span className="text-[11px] text-slate-500 dark:text-slate-400">
+            {operatorName}
+            {BUSINESS_DETAILS.registeredAddress ? ` · ${BUSINESS_DETAILS.registeredAddress}` : ''}
+            {' · '}
             <button
+              type="button"
               onClick={handleOneClickUnsubscribe}
-              className="text-brand-600 dark:text-brand-400 underline ml-1 hover:text-brand-700"
+              className="text-brand-600 dark:text-brand-400 underline hover:text-brand-700"
             >
-              Unsubscribe with 1 Click
+              Unsubscribe from optional emails
             </button>
           </span>
         </div>
 
         <button
+          type="button"
           onClick={handleSave}
           className="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-xs shadow-sm transition-all shrink-0"
         >

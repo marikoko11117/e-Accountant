@@ -8,7 +8,7 @@ import {
   useLocation,
   useNavigate,
 } from 'react-router-dom';
-import { AuthProvider } from './context/AuthContext';
+import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { LanguageProvider } from './context/LanguageContext';
 import { LayoutProvider } from './context/LayoutContext';
@@ -32,6 +32,7 @@ import { RecurringPage } from './pages/RecurringPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { BookshelfPage } from './pages/BookshelfPage';
 import { BookWorkspacePage } from './pages/BookWorkspacePage';
+import { NotFoundPage } from './pages/NotFoundPage';
 
 const CookieConsentBannerLazy = !IS_MOBILE_ONLY
   ? React.lazy(() =>
@@ -56,6 +57,24 @@ const LandingPageLazy = !IS_MOBILE_ONLY
       }))
     )
   : null;
+
+const RootEntryRoute: React.FC = () => {
+  const { user, loading } = useAuth();
+
+  if (IS_MOBILE_ONLY || !LandingPageLazy) {
+    return <Navigate to="/shelf" replace />;
+  }
+
+  if (!loading && user) {
+    return <Navigate to="/shelf" replace />;
+  }
+
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-[#edf0f7] dark:bg-[#131626]" />}>
+      <LandingPageLazy />
+    </Suspense>
+  );
+};
 
 const EmbeddedMobileBridge: React.FC = () => {
   const { isEmbeddedMobile } = useMobilePreview();
@@ -116,7 +135,10 @@ const AppRoutes: React.FC = () => {
         </Suspense>
       )}
       <Routes>
-        {/* Public Auth Routes */}
+        {/* Root Route: Public Marketing Landing Page for signed-out visitors, /shelf when signed in */}
+        <Route path="/" element={<RootEntryRoute />} />
+
+        {/* Public Auth & Legacy Welcome Alias */}
         {!IS_MOBILE_ONLY && LandingPageLazy && (
           <Route
             path="/welcome"
@@ -140,7 +162,6 @@ const AppRoutes: React.FC = () => {
             </ProtectedRoute>
           }
         >
-          <Route path="/" element={<Navigate to="/shelf" replace />} />
           <Route path="/shelf" element={<BookshelfPage />} />
           <Route path="/books/:bookId" element={<BookWorkspacePage />} />
           <Route path="/dashboard" element={<DashboardPage />} />
@@ -153,7 +174,7 @@ const AppRoutes: React.FC = () => {
         </Route>
 
         {/* Fallback */}
-        <Route path="*" element={<Navigate to="/shelf" replace />} />
+        <Route path="*" element={<NotFoundPage />} />
       </Routes>
     </>
   );
@@ -170,9 +191,11 @@ export const App: React.FC = () => {
             <AuthProvider>
               <MobilePreviewProvider>
                 <Router>
-                  <OnboardingTourProvider>
-                    <AppRoutes />
-                  </OnboardingTourProvider>
+                  <ErrorBoundary>
+                    <OnboardingTourProvider>
+                      <AppRoutes />
+                    </OnboardingTourProvider>
+                  </ErrorBoundary>
                 </Router>
               </MobilePreviewProvider>
             </AuthProvider>

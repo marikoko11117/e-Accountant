@@ -56,6 +56,36 @@
   --neo-border: 1px solid rgba(178, 158, 232, 0.10);
 }
 
+/* User Custom Text Colour Override: map neutral typography tokens while preserving solid buttons & semantic badges */
+html.has-custom-text-color body,
+html.has-custom-text-color input:not([type="button"]):not([type="submit"]):not([type="reset"]),
+html.has-custom-text-color select,
+html.has-custom-text-color textarea {
+  color: var(--neo-text-primary);
+}
+
+html.has-custom-text-color :is(
+  .text-slate-950,
+  .text-slate-900,
+  .text-slate-800,
+  .text-slate-700,
+  .dark\:text-white,
+  .dark\:text-slate-100,
+  .dark\:text-slate-200,
+  .dark\:text-slate-300
+):not(.neo-btn-primary):not(.neo-btn-primary *):not(.bg-brand-600):not(.bg-brand-600 *):not(.bg-rose-600):not(.bg-rose-600 *):not(.bg-emerald-600):not(.bg-emerald-600 *):not(.bg-amber-600):not(.bg-amber-600 *):not([data-preserve-text-color="true"]) {
+  color: var(--neo-text-primary) !important;
+}
+
+html.has-custom-text-color :is(
+  .text-slate-600,
+  .text-slate-500,
+  .text-slate-400,
+  .dark\:text-slate-400
+):not(.neo-btn-primary):not(.neo-btn-primary *):not(.bg-brand-600):not(.bg-brand-600 *):not(.bg-rose-600):not(.bg-rose-600 *):not(.bg-emerald-600):not(.bg-emerald-600 *):not(.bg-amber-600):not(.bg-amber-600 *):not([data-preserve-text-color="true"]) {
+  color: var(--neo-text-secondary) !important;
+}
+
 /* Extruded Neomorphic Card (Single clean matte elevation) */
 .neo-card,
 .liquid-glass,
@@ -301,6 +331,156 @@ button,
     animation: none;
     transform: rotate(-1deg);
     opacity: 1;
+  }
+}
+
+/* ============================================================
+   Public Landing Page Scoped Neomorphic Indigo Tokens (#5c67e6 + #edf0f7)
+   ============================================================ */
+.landing-shell {
+  --brand-primary: #5c67e6;
+  --brand-primary-rgb: 92, 103, 230;
+  --brand-on-primary: #ffffff;
+  --landing-bg: #edf0f7;
+  --landing-bg-alt: #e5e9f3;
+  --landing-surface: #f2f5fb;
+  --landing-surface-inset: #e2e7f2;
+  --landing-text: #1b2235;
+  --landing-muted: #4b556e;
+  --landing-accent: #5c67e6;
+  --landing-accent-hover: #4a55d6;
+  --landing-accent-text: #3f48c4;
+  --landing-shadow-raised: 8px 8px 18px rgba(163, 175, 198, 0.45), -8px -8px 18px rgba(255, 255, 255, 0.92);
+  --landing-shadow-inset: inset 4px 4px 8px rgba(163, 175, 198, 0.42), inset -4px -4px 8px rgba(255, 255, 255, 0.9);
+  --landing-border: 1px solid rgba(255, 255, 255, 0.88);
+  --neo-bg: var(--landing-bg);
+  --neo-surface: var(--landing-surface);
+  --neo-surface-subtle: var(--landing-surface-inset);
+  --neo-text-primary: var(--landing-text);
+  --neo-text-secondary: var(--landing-muted);
+  --neo-shadow-extruded: var(--landing-shadow-raised);
+  --neo-shadow-inset: var(--landing-shadow-inset);
+  --neo-border: var(--landing-border);
+  background-color: var(--landing-bg);
+  color: var(--landing-text);
+  overflow-x: clip;
+}
+
+.dark .landing-shell {
+  --landing-bg: #131626;
+  --landing-bg-alt: #181c30;
+  --landing-surface: #1d2238;
+  --landing-surface-inset: #101322;
+  --landing-text: #f3f5fc;
+  --landing-muted: #b8c2dc;
+  --landing-accent: #5c67e6;
+  --landing-accent-hover: #6c77f0;
+  --landing-accent-text: #a5b4fc;
+  --landing-shadow-raised: 8px 8px 20px rgba(4, 6, 14, 0.65), -5px -5px 14px rgba(44, 52, 92, 0.25);
+  --landing-shadow-inset: inset 4px 4px 9px rgba(4, 6, 14, 0.72), inset -3px -3px 7px rgba(44, 52, 92, 0.22);
+  --landing-border: 1px solid rgba(165, 180, 252, 0.12);
+}
+
+.landing-raised {
+  background-color: var(--landing-surface);
+  box-shadow: var(--landing-shadow-raised);
+  border: var(--landing-border);
+}
+
+.landing-inset {
+  background-color: var(--landing-surface-inset);
+  box-shadow: var(--landing-shadow-inset);
+  border: 1px solid transparent;
+}
+
+.landing-btn-indigo {
+  background-color: var(--landing-accent);
+  color: #ffffff;
+  box-shadow: 0 8px 20px rgba(92, 103, 230, 0.34), var(--landing-shadow-raised);
+  transition: transform 180ms ease-out, background-color 180ms ease-out, box-shadow 180ms ease-out;
+}
+.landing-btn-indigo:hover:not(:disabled) {
+  background-color: var(--landing-accent-hover);
+  transform: translateY(-2px);
+  box-shadow: 0 12px 24px rgba(92, 103, 230, 0.42), var(--landing-shadow-raised);
+}
+.landing-btn-indigo:active:not(:disabled) {
+  transform: translateY(1px) scale(0.98);
+  box-shadow: inset 2px 2px 6px rgba(15, 23, 42, 0.35);
+}
+
+.landing-btn-soft {
+  background-color: var(--landing-surface);
+  color: var(--landing-text);
+  box-shadow: var(--landing-shadow-raised);
+  border: var(--landing-border);
+  transition: transform 180ms ease-out, box-shadow 180ms ease-out, color 180ms ease-out;
+}
+.landing-btn-soft:hover:not(:disabled) {
+  transform: translateY(-2px);
+}
+.landing-btn-soft:active:not(:disabled) {
+  transform: translateY(1px) scale(0.98);
+  box-shadow: var(--landing-shadow-inset);
+}
+
+.landing-shell :focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--landing-bg), 0 0 0 4px var(--landing-accent-text);
+}
+
+@keyframes landingBubbleDrift {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -7px, 0);
+  }
+}
+
+.landing-bubble {
+  animation: landingBubbleDrift 5.5s ease-in-out infinite;
+  transition: transform 200ms ease-out, box-shadow 200ms ease-out;
+}
+.landing-bubble-delay-1 {
+  animation-delay: -1.4s;
+}
+.landing-bubble-delay-2 {
+  animation-delay: -2.8s;
+}
+.landing-bubble-delay-3 {
+  animation-delay: -4.1s;
+}
+.landing-bubble:hover,
+.landing-bubble:focus-visible,
+.landing-bubble.is-active {
+  transform: translate3d(0, -6px, 0) scale(1.03);
+  box-shadow: 0 14px 28px rgba(92, 103, 230, 0.22), var(--landing-shadow-raised);
+}
+
+.landing-reveal {
+  opacity: 0;
+  transform: translateY(14px);
+  transition: opacity 320ms ease-out, transform 320ms ease-out;
+}
+.landing-reveal.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-bubble {
+    animation: none !important;
+    transition: none !important;
+  }
+  .landing-reveal {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+  .landing-btn-indigo,
+  .landing-btn-soft {
+    transition: none !important;
   }
 }
 

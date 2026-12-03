@@ -31,11 +31,13 @@ import { EmptyJournalState } from '../components/common/EmptyState';
 import { JournalTemplateId, normalizeJournalTemplateId } from '../config/journalTemplates';
 import { formatMoney, toCents } from '../utils/money';
 import {
+  formatDisplayDate,
   getCurrentMonthBounds,
   getCurrentYearBounds,
   getMonthPeriodBounds,
   todayLocalISO,
 } from '../utils/dates';
+import { useFiscalYearStartMonth, usePreferredDateFormat } from '../utils/userPreferences';
 import { useBooksData } from '../hooks/useBooksData';
 
 type StatusFilter = 'all' | 'posted' | 'voided';
@@ -45,6 +47,8 @@ const PAGE_SIZE = 25;
 
 export const JournalPage: React.FC = () => {
   const { t } = useLanguage();
+  const [fiscalYearStartMonth] = useFiscalYearStartMonth();
+  const [dateFormat] = usePreferredDateFormat();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const {
@@ -146,12 +150,12 @@ export const JournalPage: React.FC = () => {
       const prev = new Date(now.getFullYear(), now.getMonth() - 1, 1);
       return getMonthPeriodBounds(prev.getFullYear(), prev.getMonth());
     }
-    if (datePreset === 'this-year') return getCurrentYearBounds();
+    if (datePreset === 'this-year') return getCurrentYearBounds(new Date(), fiscalYearStartMonth);
     return {
       start: customFrom || '',
       end: customTo || '',
     };
-  }, [datePreset, customFrom, customTo]);
+  }, [datePreset, customFrom, customTo, fiscalYearStartMonth]);
 
   const hasActiveFilters = Boolean(
     statusFilter !== 'all' ||
@@ -298,11 +302,11 @@ export const JournalPage: React.FC = () => {
     }
   };
 
-  const handleSeedStarterAccounts = async () => {
+  const handleSeedStarterAccounts = async (preset: 'simple' | 'standard' = 'simple') => {
     setIsSeedingAccounts(true);
     setSeedError(null);
     try {
-      await seedAccounts();
+      await seedAccounts(preset);
     } catch (err) {
       setSeedError(err instanceof Error ? err.message : t('common.error'));
     } finally {
@@ -403,7 +407,7 @@ export const JournalPage: React.FC = () => {
           <div className="flex flex-wrap items-center gap-3">
             <button
               type="button"
-              onClick={handleSeedStarterAccounts}
+              onClick={() => void handleSeedStarterAccounts('simple')}
               disabled={isSeedingAccounts}
               className="neo-btn-primary px-5 py-2.5 text-xs font-bold inline-flex items-center gap-2 min-h-[44px]"
             >
@@ -412,7 +416,16 @@ export const JournalPage: React.FC = () => {
               ) : (
                 <Sparkles className="w-4 h-4" />
               )}
-              <span>{t('journal.seedAccountsButton')}</span>
+              <span>{t('accounts.seedSimple')}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => void handleSeedStarterAccounts('standard')}
+              disabled={isSeedingAccounts}
+              className="neo-btn px-4 py-2.5 text-xs font-semibold inline-flex items-center min-h-[44px]"
+            >
+              {t('accounts.seedFullAdvanced')}
             </button>
 
             <Link
@@ -643,7 +656,7 @@ export const JournalPage: React.FC = () => {
                           {entry.entryNumber}
                         </span>
                         <span className="text-xs font-mono text-slate-500 dark:text-slate-400 shrink-0">
-                          {entry.entryDate}
+                          {formatDisplayDate(entry.entryDate, dateFormat)}
                         </span>
                         {entry.correctsEntryId && (
                           <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800">

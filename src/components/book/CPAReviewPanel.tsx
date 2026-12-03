@@ -36,7 +36,7 @@ export const CPAReviewPanel: React.FC<CPAReviewPanelProps> = ({
   onCloseDrawer,
 }) => {
   const [reviewerName, setReviewerName] = useState(
-    book.cpaReviewerName || 'Maria Santos, CPA (PRC #0148291)'
+    book.cpaReviewerName || ''
   );
   const [selectedEntryId, setSelectedEntryId] = useState<string>('');
   const [commentText, setCommentText] = useState('');
@@ -191,7 +191,7 @@ export const CPAReviewPanel: React.FC<CPAReviewPanelProps> = ({
               type="text"
               value={reviewerName}
               onChange={(e) => setReviewerName(e.target.value)}
-              placeholder="CPA Name & PRC License #"
+              placeholder="Reviewing CPA name & license"
               className="flex-1 neo-card px-3 py-1.5 text-xs text-slate-900 dark:text-white focus:outline-none"
             />
             <button

@@ -7,7 +7,12 @@ import {
   ShadowDepth,
   DEFAULT_APPEARANCE_CONFIG,
 } from '../types/theme';
-import { applyAppearanceToDOM, hslToHex, hexToHsl } from '../utils/colorUtils';
+import {
+  applyAppearanceToDOM,
+  hslToHex,
+  hexToHsl,
+  normalizeHexColor,
+} from '../utils/colorUtils';
 
 interface ThemeContextType {
   theme: ThemeMode;
@@ -23,6 +28,7 @@ interface ThemeContextType {
   setSurfaceStyle: (style: SurfaceStyle) => void;
   setAccentColor: (hex: string) => void;
   setAccentHue: (hue: number) => void;
+  setTextColor: (hex: string | null) => void;
   setShadowDepth: (depth: ShadowDepth) => void;
   resetToDefaults: () => void;
   isAppearanceModalOpen: boolean;
@@ -68,6 +74,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         return {
           ...DEFAULT_APPEARANCE_CONFIG,
           ...parsed,
+          textColor: normalizeHexColor(parsed.textColor),
           backgroundEffectsEnabled:
             typeof parsed.backgroundEffectsEnabled === 'boolean'
               ? parsed.backgroundEffectsEnabled
@@ -123,6 +130,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           setAppearance((prev) => ({
             ...prev,
             ...parsed,
+            textColor: normalizeHexColor(parsed.textColor),
             preset: normalizePreset(parsed.preset),
           }));
         } catch {
@@ -171,6 +179,13 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       ...prev,
       accentHue: hue,
       accentColor: generatedHex,
+    }));
+  }, []);
+
+  const setTextColor = useCallback((hex: string | null) => {
+    setAppearance((prev) => ({
+      ...prev,
+      textColor: normalizeHexColor(hex),
     }));
   }, []);
 
@@ -232,6 +247,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         setSurfaceStyle,
         setAccentColor,
         setAccentHue,
+        setTextColor,
         setShadowDepth,
         resetToDefaults,
         isAppearanceModalOpen,

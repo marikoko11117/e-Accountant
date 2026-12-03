@@ -20,6 +20,9 @@ export interface EmptyStateProps {
   onSecondaryAction?: () => void;
   secondaryActionTo?: string;
   secondaryDisabled?: boolean;
+  extraActionLabel?: string;
+  onExtraAction?: () => void;
+  extraDisabled?: boolean;
   /** Optional Lucide icon rendered inside a matte debossed circle if custom icon is preferred */
   icon?: LucideIcon;
   /** Custom gentle neomorphic illustration preset */
@@ -190,6 +193,9 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
   onSecondaryAction,
   secondaryActionTo,
   secondaryDisabled = false,
+  extraActionLabel,
+  onExtraAction,
+  extraDisabled = false,
   icon: Icon,
   illustrationVariant = 'ledger',
   illustration,
@@ -280,10 +286,20 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
         </p>
       )}
 
-      {(actionLabel || secondaryActionLabel) && (
+      {(actionLabel || secondaryActionLabel || extraActionLabel) && (
         <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
           {renderPrimaryCta()}
           {renderSecondaryCta()}
+          {extraActionLabel && onExtraAction && (
+            <button
+              type="button"
+              onClick={onExtraAction}
+              disabled={extraDisabled}
+              className="neo-btn inline-flex items-center justify-center space-x-2 px-4 py-3 text-xs font-semibold whitespace-nowrap disabled:opacity-50"
+            >
+              <span>{extraActionLabel}</span>
+            </button>
+          )}
         </div>
       )}
     </div>
@@ -304,6 +320,9 @@ export interface DomainEmptyProps {
   secondaryActionLabel?: string;
   secondaryActionTo?: string;
   secondaryDisabled?: boolean;
+  extraActionLabel?: string;
+  onExtraAction?: () => void;
+  extraDisabled?: boolean;
   compact?: boolean;
   className?: string;
 }
@@ -399,12 +418,15 @@ export const EmptyLedgerState: React.FC<DomainEmptyProps & { hasAccounts?: boole
 
 export const EmptyAccountsState: React.FC<DomainEmptyProps> = ({
   title = 'Your Ledger is Waiting',
-  description = 'Start with the standard 22-account Chart of Accounts template or add a custom asset, liability, equity, income, or expense account.',
+  description = 'Start with 13 plain-language starter accounts, load the full accounting chart, or add a custom account.',
   actionLabel = 'Add a new account',
   onAction,
   onSecondaryAction,
-  secondaryActionLabel = 'Seed Standard Accounts',
+  secondaryActionLabel = 'Seed simple starter accounts',
   secondaryDisabled,
+  onExtraAction,
+  extraActionLabel,
+  extraDisabled,
   compact = false,
   className = '',
 }) => (
@@ -417,6 +439,9 @@ export const EmptyAccountsState: React.FC<DomainEmptyProps> = ({
     secondaryActionLabel={secondaryActionLabel}
     onSecondaryAction={onSecondaryAction}
     secondaryDisabled={secondaryDisabled}
+    extraActionLabel={extraActionLabel}
+    onExtraAction={onExtraAction}
+    extraDisabled={extraDisabled}
     compact={compact}
     className={className}
   />

@@ -13,6 +13,8 @@ export const ComplianceFooter: React.FC = () => {
     setLegalModalOpen(true);
   };
 
+  const operatorName = BUSINESS_DETAILS.tradingName || BUSINESS_DETAILS.legalName || 'e-Accountant';
+
   return (
     <>
       <footer
@@ -24,10 +26,14 @@ export const ComplianceFooter: React.FC = () => {
           <div className="flex items-center space-x-2 flex-wrap">
             <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
             <span className="font-semibold text-slate-700 dark:text-slate-300">
-              {BUSINESS_DETAILS.tradingName}
+              {operatorName}
             </span>
-            <span aria-hidden="true">·</span>
-            <span className="text-[11px]">{BUSINESS_DETAILS.registeredAddress}</span>
+            {BUSINESS_DETAILS.registeredAddress && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="text-[11px]">{BUSINESS_DETAILS.registeredAddress}</span>
+              </>
+            )}
           </div>
 
           <nav aria-label="Legal navigation links" className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs font-medium">
@@ -71,11 +77,11 @@ export const ComplianceFooter: React.FC = () => {
 
         <div className="mt-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 text-[11px] text-slate-400">
           <span>
-            TLS Encrypted · Owner-Scoped Ledger Isolation
+            HTTPS / TLS Encrypted · Owner-Scoped Ledger Isolation
           </span>
-          <span>
-            Aligned with RA 10173 (PH Data Privacy Act) &amp; GDPR Data Minimization
-          </span>
+          {BUSINESS_DETAILS.governingLaw && (
+            <span>{BUSINESS_DETAILS.governingLaw}</span>
+          )}
         </div>
       </footer>
 

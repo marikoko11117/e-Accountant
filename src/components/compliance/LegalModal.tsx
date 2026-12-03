@@ -6,10 +6,12 @@ import {
   Cookie,
   Building,
   CheckCircle2,
+  AlertTriangle,
   X,
 } from 'lucide-react';
 import { BUSINESS_DETAILS, THIRD_PARTY_SDK_AUDIT } from '../../config/businessCompliance';
 import { Modal } from '../common/Modal';
+import { useLanguage } from '../../context/LanguageContext';
 
 export type PolicyTab = 'privacy' | 'terms' | 'refund' | 'cookies' | 'business' | 'sdks';
 
@@ -20,6 +22,7 @@ interface LegalModalProps {
 }
 
 export const LegalModal: React.FC<LegalModalProps> = ({ isOpen, onClose, initialTab = 'privacy' }) => {
+  const { t } = useLanguage();
   const [activeTab, setActiveTab] = useState<PolicyTab>(initialTab);
 
   useEffect(() => {
@@ -27,6 +30,38 @@ export const LegalModal: React.FC<LegalModalProps> = ({ isOpen, onClose, initial
       setActiveTab(initialTab);
     }
   }, [initialTab, isOpen]);
+
+  const displayName = BUSINESS_DETAILS.tradingName || BUSINESS_DETAILS.legalName || 'e-Accountant';
+
+  const entityFields = [
+    BUSINESS_DETAILS.legalName
+      ? { label: 'Legal Entity Name', value: BUSINESS_DETAILS.legalName, mono: false }
+      : null,
+    BUSINESS_DETAILS.tradingName
+      ? { label: 'Trading Name', value: BUSINESS_DETAILS.tradingName, mono: false }
+      : null,
+    BUSINESS_DETAILS.companyNumber
+      ? { label: 'Registration / Filing ID', value: BUSINESS_DETAILS.companyNumber, mono: true }
+      : null,
+    BUSINESS_DETAILS.registeredAddress
+      ? { label: 'Operating Jurisdiction', value: BUSINESS_DETAILS.registeredAddress, mono: false, span2: true }
+      : null,
+    BUSINESS_DETAILS.supportEmail
+      ? { label: 'General Support', value: BUSINESS_DETAILS.supportEmail, isEmail: true }
+      : null,
+    BUSINESS_DETAILS.dpoEmail
+      ? { label: 'Privacy Contact', value: BUSINESS_DETAILS.dpoEmail, isEmail: true }
+      : null,
+    BUSINESS_DETAILS.governingLaw
+      ? { label: 'Governing Law', value: BUSINESS_DETAILS.governingLaw, span2: true }
+      : null,
+  ].filter(Boolean) as Array<{
+    label: string;
+    value: string;
+    mono?: boolean;
+    span2?: boolean;
+    isEmail?: boolean;
+  }>;
 
   return (
     <Modal
@@ -41,7 +76,7 @@ export const LegalModal: React.FC<LegalModalProps> = ({ isOpen, onClose, initial
           <div className="flex items-center space-x-2.5 min-w-0">
             <Shield className="w-5 h-5 text-brand-600 dark:text-brand-400 shrink-0" />
             <h2 id="legal-modal-title" className="text-sm sm:text-lg font-display font-bold text-slate-900 dark:text-white truncate">
-              Privacy, Cookies &amp; Compliance Center
+              Privacy, Storage &amp; Terms
             </h2>
           </div>
           <button
@@ -58,11 +93,11 @@ export const LegalModal: React.FC<LegalModalProps> = ({ isOpen, onClose, initial
         <div className="flex overflow-x-auto border-b border-slate-200/70 dark:border-slate-800 px-4 sm:px-6 pt-2 gap-1.5 text-xs font-semibold shrink-0">
           {[
             { id: 'privacy' as PolicyTab, label: 'Privacy Policy', icon: Shield },
-            { id: 'cookies' as PolicyTab, label: 'Cookie Policy', icon: Cookie },
+            { id: 'cookies' as PolicyTab, label: 'Cookies & Storage', icon: Cookie },
             { id: 'terms' as PolicyTab, label: 'Terms of Service', icon: FileText },
-            { id: 'refund' as PolicyTab, label: 'Pricing & Refunds', icon: RefreshCw },
-            { id: 'business' as PolicyTab, label: 'Entity Details', icon: Building },
-            { id: 'sdks' as PolicyTab, label: 'SDK Audit', icon: CheckCircle2 },
+            { id: 'refund' as PolicyTab, label: 'Plan Terms', icon: RefreshCw },
+            { id: 'business' as PolicyTab, label: 'Operator Details', icon: Building },
+            { id: 'sdks' as PolicyTab, label: 'Services & SDKs', icon: CheckCircle2 },
           ].map((tab) => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id;
@@ -86,47 +121,63 @@ export const LegalModal: React.FC<LegalModalProps> = ({ isOpen, onClose, initial
 
         {/* Content body */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-8 space-y-5 text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+          {/* Visible Draft - not legal advice notice */}
+          <div className="p-3.5 rounded-2xl neo-inset border border-amber-400/50 dark:border-amber-700/50 bg-amber-50/70 dark:bg-amber-950/30 flex items-start gap-2.5 text-xs text-amber-900 dark:text-amber-200">
+            <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+            <span className="font-medium">{t('compliance.draftNotice')}</span>
+          </div>
+
           {activeTab === 'privacy' && (
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3 border-slate-200/70 dark:border-slate-800">
                 <h3 className="text-base sm:text-lg font-display font-bold text-slate-900 dark:text-white">
-                  Privacy Policy (RA 10173 &amp; GDPR Aligned)
+                  Privacy Policy
                 </h3>
-                <span className="text-xs font-mono text-slate-400">Updated: {BUSINESS_DETAILS.lastUpdated}</span>
+                {BUSINESS_DETAILS.lastUpdated && (
+                  <span className="text-xs font-mono text-slate-400">
+                    Updated: {BUSINESS_DETAILS.lastUpdated}
+                  </span>
+                )}
               </div>
               <p>
-                <strong>{BUSINESS_DETAILS.tradingName}</strong> is designed as an offline-first, local-only double-entry bookkeeping app. Your profiles, Chart of Accounts, Journal Entries, receipts, and financial reports stay strictly on your device—with zero automatic cloud sync, zero advertising SDKs, and zero sale of personal data.
+                <strong>{displayName}</strong> stores your double-entry bookkeeping records—including Chart of Accounts, Journal Entries, receipts, and user preferences—using owner-scoped Firebase Cloud Storage on web (and on-device storage in Demo or offline mobile builds), with zero advertising SDKs and zero sale of personal data.
               </p>
 
-              <h4 className="font-semibold text-slate-900 dark:text-white">1. Data Stored Locally on Your Device</h4>
+              <h4 className="font-semibold text-slate-900 dark:text-white">1. Data We Store</h4>
               <ul className="list-disc pl-5 space-y-1.5">
                 <li>
-                  <strong>Local Profile &amp; Passcode/PIN:</strong> Display name, local email/identifier, and a SHA-256 salted hash of your passcode or optional 4-digit quick-unlock PIN, stored exclusively on your device.
+                  <strong>Account &amp; Authentication:</strong> Email address, display name, and authentication credentials managed via Firebase Authentication (or hashed local profile on offline mobile builds).
                 </li>
                 <li>
-                  <strong>Bookkeeping Ledgers &amp; Receipts:</strong> Business entities, Chart of Accounts, Journal Entries, Adjusting Entries, and receipt photos/attachments you attach or photograph with the camera remain inside private on-device storage unless you explicitly export them (JSON/CSV/PDF).
+                  <strong>Bookkeeping Ledgers &amp; Receipts:</strong> Business entities, Chart of Accounts, Journal Entries, and receipt attachments you upload or create, isolated strictly to your authenticated user ID.
                 </li>
                 <li>
-                  <strong>Essential Preferences:</strong> Theme mode, accent color, language selection, and consent state stored locally on your device.
+                  <strong>Workspace Preferences:</strong> Base currency, fiscal year start month, date format, language, and theme settings.
                 </li>
               </ul>
 
-              <h4 className="font-semibold text-slate-900 dark:text-white">2. Zero Cloud Sync, Zero Ad Trackers &amp; HTTPS Only</h4>
+              <h4 className="font-semibold text-slate-900 dark:text-white">2. Zero Ad Trackers &amp; Encrypted Transport</h4>
               <p>
-                The mobile app does <strong>not</strong> run advertising SDKs, analytics trackers, or automatic cloud database uploads. Cleartext HTTP traffic is disabled at the Android OS level; external links or optional Google Fonts stylesheets use HTTPS only.
+                This application does <strong>not</strong> run advertising SDKs or cross-site tracking cookies. All network communication uses HTTPS/TLS encryption.
               </p>
 
               <h4 className="font-semibold text-slate-900 dark:text-white">3. Age Suitability</h4>
               <p>
-                This bookkeeping tool is intended for small-business owners, practitioners, and accounting students aged 16+ (or 18+ for commercial entity administration) and is not directed to children under 13.
+                This software is intended for users aged 16+ (or 18+ for commercial entity administration) and is not directed to children under 13.
               </p>
 
               <h4 className="font-semibold text-slate-900 dark:text-white">4. Export, Access &amp; Permanent Deletion</h4>
               <p>
-                You can export a full JSON backup or permanently wipe your local profile, PIN, and all bookkeeping data anytime in <strong>Settings → Permanent Erasure</strong>, or contact{' '}
-                <a href={`mailto:${BUSINESS_DETAILS.dpoEmail}`} className="text-brand-600 dark:text-brand-400 underline font-semibold">
-                  {BUSINESS_DETAILS.dpoEmail}
-                </a>.
+                You can export a complete JSON backup or permanently delete your account and all associated cloud and local records anytime in <strong>Settings → Data Rights &amp; Account Deletion</strong>
+                {BUSINESS_DETAILS.dpoEmail ? (
+                  <>
+                    , or contact{' '}
+                    <a href={`mailto:${BUSINESS_DETAILS.dpoEmail}`} className="text-brand-600 dark:text-brand-400 underline font-semibold">
+                      {BUSINESS_DETAILS.dpoEmail}
+                    </a>
+                  </>
+                ) : null}
+                .
               </p>
             </div>
           )}
@@ -135,12 +186,12 @@ export const LegalModal: React.FC<LegalModalProps> = ({ isOpen, onClose, initial
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3 border-slate-200/70 dark:border-slate-800">
                 <h3 className="text-base sm:text-lg font-display font-bold text-slate-900 dark:text-white">
-                  On-Device Local Storage Policy
+                  Cookies &amp; Local Storage Policy
                 </h3>
                 <span className="text-xs font-mono text-slate-400">Strictly Functional Storage</span>
               </div>
               <p>
-                e-Accountant uses on-device local storage strictly to preserve your local profiles, hashed PIN lock, offline bookkeeping ledgers, and workspace appearance—never for advertising or cross-app tracking.
+                {displayName} uses browser storage and IndexedDB strictly to maintain your authenticated session, offline cache, workspace preferences, and Demo sandbox state—never for advertising.
               </p>
 
               <div className="neo-inset rounded-2xl overflow-x-auto text-xs">
@@ -155,19 +206,19 @@ export const LegalModal: React.FC<LegalModalProps> = ({ isOpen, onClose, initial
                   </thead>
                   <tbody className="divide-y divide-slate-200/60 dark:divide-slate-800">
                     <tr>
-                      <td className="p-3 font-mono">e_accountant_local_accounts_v1</td>
+                      <td className="p-3 font-mono">firebaseLocalStorageDb</td>
                       <td className="p-3">Strictly Necessary</td>
-                      <td className="p-3">Stores local profile metadata and SHA-256 salted passcode/PIN hashes</td>
+                      <td className="p-3">Maintains signed-in Firebase Authentication session and offline Firestore cache</td>
+                      <td className="p-3">Until Sign-Out / Deletion</td>
+                    </tr>
+                    <tr>
+                      <td className="p-3 font-mono">e_accountant_* (User Scoped)</td>
+                      <td className="p-3">Functional</td>
+                      <td className="p-3">Stores currency, fiscal year start month, date format, and optional Demo/local data</td>
                       <td className="p-3">Until Deleted</td>
                     </tr>
                     <tr>
-                      <td className="p-3 font-mono">e_accountant_* (Books &amp; Journal)</td>
-                      <td className="p-3">Strictly Necessary</td>
-                      <td className="p-3">Stores entities, Chart of Accounts, journal entries, and attached receipts on-device</td>
-                      <td className="p-3">Until Deleted</td>
-                    </tr>
-                    <tr>
-                      <td className="p-3 font-mono">e_accountant_appearance_v2</td>
+                      <td className="p-3 font-mono">e_accountant_appearance_v3</td>
                       <td className="p-3">Functional</td>
                       <td className="p-3">Persists Light/Dark mode and accent color palette</td>
                       <td className="p-3">Until Deleted</td>
@@ -190,22 +241,24 @@ export const LegalModal: React.FC<LegalModalProps> = ({ isOpen, onClose, initial
                 <h3 className="text-base sm:text-lg font-display font-bold text-slate-900 dark:text-white">
                   Terms of Service
                 </h3>
-                <span className="text-xs font-mono text-slate-400">Version 1.0</span>
+                {BUSINESS_DETAILS.lastUpdated && (
+                  <span className="text-xs font-mono text-slate-400">Updated: {BUSINESS_DETAILS.lastUpdated}</span>
+                )}
               </div>
 
-              <h4 className="font-semibold text-slate-900 dark:text-white">1. Service Scope &amp; Professional Disclaimer</h4>
+              <h4 className="font-semibold text-slate-900 dark:text-white">1. Service Scope &amp; Disclaimer</h4>
               <p>
-                {BUSINESS_DETAILS.tradingName} provides double-entry bookkeeping software, physical journal layouts, and financial statement summaries. Outputs do <strong>not</strong> replace a licensed CPA statutory audit or professional accounting advice.
+                {displayName} provides double-entry bookkeeping software, physical journal layouts, and financial statement summaries. Outputs do <strong>not</strong> replace a statutory audit or formal accounting, tax, or legal advice.
               </p>
 
               <h4 className="font-semibold text-slate-900 dark:text-white">2. Double-Entry Mathematical Integrity</h4>
               <p>
-                Every posted entry enforces balanced debits and credits, while closed periods sealed with a Digital Signature preserve historical records from accidental edits unless amended via formal Adjusting Journal Entries (AJE).
+                Every posted entry enforces balanced debits and credits. Posted entry amounts cannot be modified directly—corrections create a linked replacement while voiding the original to preserve an auditable trail.
               </p>
 
-              <h4 className="font-semibold text-slate-900 dark:text-white">3. Demo Sandbox Mode</h4>
+              <h4 className="font-semibold text-slate-900 dark:text-white">3. Demo Mode Isolation</h4>
               <p>
-                <strong>Demo Tester</strong> workspaces isolate sample books locally for evaluation and showcase demonstrations without altering live production user accounts.
+                When enabled, Demo mode keeps evaluation data strictly inside local browser storage and does not write to cloud accounts.
               </p>
             </div>
           )}
@@ -214,20 +267,14 @@ export const LegalModal: React.FC<LegalModalProps> = ({ isOpen, onClose, initial
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3 border-slate-200/70 dark:border-slate-800">
                 <h3 className="text-base sm:text-lg font-display font-bold text-slate-900 dark:text-white">
-                  Pricing &amp; Refund Transparency
+                  Plan &amp; Billing Terms
                 </h3>
-                <span className="text-xs font-mono text-slate-400">Clear Billing Terms</span>
+                <span className="text-xs font-mono text-slate-400">Transparency Notice</span>
               </div>
 
               <div className="p-4 rounded-2xl neo-inset text-emerald-700 dark:text-emerald-300 text-xs">
-                <strong>Starter Plan:</strong> Core single-entity bookkeeping, Trial Balance, and CSV/PDF export are free with no credit card required.
+                Core double-entry bookkeeping, Trial Balance, Income Statement, Balance Sheet, and CSV/JSON/PDF exports are available without any paid subscription configured in this build.
               </div>
-
-              <h4 className="font-semibold text-slate-900 dark:text-white">Transparent Billing &amp; Cancellation</h4>
-              <ul className="list-disc pl-5 space-y-1.5">
-                <li>All paid plan prices (Negosyo Pro / CPA Practice) are displayed transparently in PHP prior to checkout.</li>
-                <li>14-day refund window on initial paid upgrades, with one-click self-service cancellation inside Settings.</li>
-              </ul>
             </div>
           )}
 
@@ -235,35 +282,42 @@ export const LegalModal: React.FC<LegalModalProps> = ({ isOpen, onClose, initial
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3 border-slate-200/70 dark:border-slate-800">
                 <h3 className="text-base sm:text-lg font-display font-bold text-slate-900 dark:text-white">
-                  Entity &amp; Operator Details
+                  Operator Details
                 </h3>
-                <span className="text-xs font-mono text-brand-600 dark:text-brand-400 font-semibold">
-                  Operator Registry
-                </span>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                <div className="p-3.5 rounded-xl neo-inset">
-                  <span className="text-slate-400 block mb-1">Trading Name</span>
-                  <span className="font-semibold text-slate-800 dark:text-slate-200">{BUSINESS_DETAILS.tradingName}</span>
+              {entityFields.length === 0 ? (
+                <div className="p-4 rounded-2xl neo-inset text-xs text-slate-500 dark:text-slate-400">
+                  No operator metadata environment variables have been configured for this deployment.
                 </div>
-                <div className="p-3.5 rounded-xl neo-inset">
-                  <span className="text-slate-400 block mb-1">Reference / Filing ID</span>
-                  <span className="font-mono font-semibold text-slate-800 dark:text-slate-200">{BUSINESS_DETAILS.companyNumber}</span>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                  {entityFields.map((field) => (
+                    <div
+                      key={field.label}
+                      className={`p-3.5 rounded-xl neo-inset ${field.span2 ? 'sm:col-span-2' : ''}`}
+                    >
+                      <span className="text-slate-400 block mb-1">{field.label}</span>
+                      {field.isEmail ? (
+                        <a
+                          href={`mailto:${field.value}`}
+                          className="font-semibold text-brand-600 dark:text-brand-400 hover:underline"
+                        >
+                          {field.value}
+                        </a>
+                      ) : (
+                        <span
+                          className={`font-semibold text-slate-800 dark:text-slate-200 ${
+                            field.mono ? 'font-mono' : ''
+                          }`}
+                        >
+                          {field.value}
+                        </span>
+                      )}
+                    </div>
+                  ))}
                 </div>
-                <div className="p-3.5 rounded-xl neo-inset sm:col-span-2">
-                  <span className="text-slate-400 block mb-1">Operating Jurisdiction</span>
-                  <span className="font-semibold text-slate-800 dark:text-slate-200">{BUSINESS_DETAILS.registeredAddress}</span>
-                </div>
-                <div className="p-3.5 rounded-xl neo-inset">
-                  <span className="text-slate-400 block mb-1">General Support</span>
-                  <span className="font-semibold text-brand-600 dark:text-brand-400">{BUSINESS_DETAILS.supportEmail}</span>
-                </div>
-                <div className="p-3.5 rounded-xl neo-inset">
-                  <span className="text-slate-400 block mb-1">Data Protection Office</span>
-                  <span className="font-semibold text-brand-600 dark:text-brand-400">{BUSINESS_DETAILS.dpoEmail}</span>
-                </div>
-              </div>
+              )}
             </div>
           )}
 

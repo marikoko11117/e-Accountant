@@ -6,6 +6,7 @@ import {
   getCurrentMonthBounds,
   getCurrentYearBounds,
 } from './dates';
+import { getFiscalYearStartMonth } from './userPreferences';
 import { TranslationKey } from '../locales/translations';
 
 export type HealthPeriod = 'this-month' | 'last-3-months' | 'this-year' | 'all-time';
@@ -54,6 +55,7 @@ export interface FinancialHealthReport {
 export interface ComputeHealthOptions {
   currency?: string;
   referenceDate?: Date;
+  fiscalYearStartMonth?: number;
   translate?: (key: TranslationKey) => string;
 }
 
@@ -130,11 +132,12 @@ export function signedLiabilityCents(acc: Account): number {
  */
 export function getHealthPeriodBounds(
   period: HealthPeriod,
-  referenceDate: Date = new Date()
+  referenceDate: Date = new Date(),
+  fiscalStartMonth: number = getFiscalYearStartMonth()
 ): { start: string; end: string } | null {
   if (period === 'all-time') return null;
   if (period === 'this-month') return getCurrentMonthBounds(referenceDate);
-  if (period === 'this-year') return getCurrentYearBounds(referenceDate);
+  if (period === 'this-year') return getCurrentYearBounds(referenceDate, fiscalStartMonth);
 
   // 'last-3-months': 1st of month 2 months ago through end of current month
   const start = formatLocalDateISO(
@@ -151,14 +154,15 @@ export function computePeriodIncomeExpense(
   accounts: Account[],
   entries: JournalEntry[],
   period: HealthPeriod,
-  referenceDate: Date = new Date()
+  referenceDate: Date = new Date(),
+  fiscalStartMonth: number = getFiscalYearStartMonth()
 ): {
   periodEntries: JournalEntry[];
   incomeCents: number;
   expenseCents: number;
   netIncomeCents: number;
 } {
-  const bounds = getHealthPeriodBounds(period, referenceDate);
+  const bounds = getHealthPeriodBounds(period, referenceDate, fiscalStartMonth);
   const accountById = new Map<string, Account>(accounts.map((a) => [a.id, a]));
 
   const periodEntries = entries.filter((e) => {
@@ -263,7 +267,13 @@ export function computeFinancialHealth(
     incomeCents: periodIncomeCents,
     expenseCents: periodExpenseCents,
     netIncomeCents: periodNetIncomeCents,
-  } = computePeriodIncomeExpense(accounts, entries, period, refDate);
+  } = computePeriodIncomeExpense(
+    accounts,
+    entries,
+    period,
+    refDate,
+    options.fiscalYearStartMonth
+  );
 
   const cashFormatted = formatMoney(fromCents(cashCents), currency);
   const receivableFormatted = formatMoney(fromCents(receivableCents), currency);

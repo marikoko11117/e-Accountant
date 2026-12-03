@@ -1323,7 +1323,7 @@ export async function updateEntryAuditStatus(
   userId: string,
   entryId: string,
   auditStatus: AuditStampStatus,
-  performedBy = 'Practitioner',
+  performedBy = 'Bookkeeper',
   isDemo = false
 ): Promise<JournalEntry | null> {
   const entries = await getJournalEntries(userId, isDemo);

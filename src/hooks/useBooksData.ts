@@ -8,6 +8,7 @@ import {
   BalanceRepairChange,
   getAccounts,
   repairBalances as repairBalancesService,
+  seedSimpleAccounts,
   seedStandardAccounts,
 } from '../services/accountService';
 import {
@@ -41,7 +42,7 @@ export interface BooksDataContextValue {
   correctEntry: (entryId: string, newData: CreateJournalEntryInput) => Promise<JournalEntry>;
   voidEntry: (entryId: string, reason: string) => Promise<void>;
   updateAuditStatus: (entryId: string, auditStatus: AuditStampStatus) => Promise<JournalEntry | null>;
-  seedAccounts: () => Promise<Account[]>;
+  seedAccounts: (preset?: 'simple' | 'standard') => Promise<Account[]>;
   repairAccountBalances: () => Promise<BalanceRepairChange[]>;
 }
 
@@ -191,7 +192,7 @@ export const BooksDataProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const updateAuditStatusAction = useCallback(
     async (entryId: string, auditStatus: AuditStampStatus): Promise<JournalEntry | null> => {
       if (!user) throw new Error('Authentication required.');
-      const performer = user.displayName || user.email || 'Practitioner';
+      const performer = user.displayName || user.email || 'User';
       const updated = await updateEntryAuditStatus(user.uid, entryId, auditStatus, performer, isDemo);
       await loadData();
       return updated;
@@ -199,12 +200,18 @@ export const BooksDataProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     [user, isDemo, loadData]
   );
 
-  const seedAccounts = useCallback(async (): Promise<Account[]> => {
-    if (!user) throw new Error('Authentication required.');
-    const seeded = await seedStandardAccounts(user.uid, isDemo);
-    await loadData();
-    return seeded;
-  }, [user, isDemo, loadData]);
+  const seedAccounts = useCallback(
+    async (preset: 'simple' | 'standard' = 'simple'): Promise<Account[]> => {
+      if (!user) throw new Error('Authentication required.');
+      const seeded =
+        preset === 'standard'
+          ? await seedStandardAccounts(user.uid, isDemo)
+          : await seedSimpleAccounts(user.uid, isDemo);
+      await loadData();
+      return seeded;
+    },
+    [user, isDemo, loadData]
+  );
 
   const repairAccountBalances = useCallback(async (): Promise<BalanceRepairChange[]> => {
     if (!user) throw new Error('Authentication required.');

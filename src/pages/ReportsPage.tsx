@@ -52,10 +52,13 @@ import {
 import {
   todayLocalISO,
   currentMonthLocalISO,
+  formatDisplayDate,
   formatLocalDateISO,
+  getFiscalYearBoundsForDate,
   getMonthPeriodBounds,
   getYearPeriodBounds,
 } from '../utils/dates';
+import { useFiscalYearStartMonth, usePreferredDateFormat } from '../utils/userPreferences';
 import { useBooksData } from '../hooks/useBooksData';
 import { TranslationKey } from '../locales/translations';
 
@@ -93,7 +96,8 @@ function escapeCsvCell(value: string | number | null | undefined): string {
 
 function getComparativeWindows(
   period: HealthPeriod,
-  refDate: Date = new Date()
+  refDate: Date = new Date(),
+  fiscalStartMonth = 1
 ): {
   currentStart: string;
   currentEnd: string;
@@ -122,9 +126,9 @@ function getComparativeWindows(
     return { currentStart, currentEnd, priorStart, priorEnd };
   }
 
-  // 'this-year' or 'all-time' -> current calendar year vs prior calendar year
-  const currYear = getYearPeriodBounds(y);
-  const prevYear = getYearPeriodBounds(y - 1);
+  // 'this-year' or 'all-time' -> current fiscal year vs prior fiscal year
+  const currYear = getFiscalYearBoundsForDate(refDate, fiscalStartMonth);
+  const prevYear = getYearPeriodBounds(currYear.startYear - 1, fiscalStartMonth);
   return {
     currentStart: currYear.start,
     currentEnd: currYear.end,
@@ -137,6 +141,8 @@ export const ReportsPage: React.FC = () => {
   const { user } = useAuth();
   const { t } = useLanguage();
   const [activeCurrency] = usePreferredCurrency();
+  const [fiscalYearStartMonth] = useFiscalYearStartMonth();
+  const [dateFormat] = usePreferredDateFormat();
   const currencySymbol = getCurrencySymbol(activeCurrency);
   const { accounts, entries, loading, error, refresh, createEntry } = useBooksData();
 
@@ -198,8 +204,14 @@ export const ReportsPage: React.FC = () => {
     }
   }, [user]);
 
-  const periodBounds = useMemo(() => getHealthPeriodBounds(period), [period]);
-  const comparativeWindows = useMemo(() => getComparativeWindows(period), [period]);
+  const periodBounds = useMemo(
+    () => getHealthPeriodBounds(period, undefined, fiscalYearStartMonth),
+    [period, fiscalYearStartMonth]
+  );
+  const comparativeWindows = useMemo(
+    () => getComparativeWindows(period, new Date(), fiscalYearStartMonth),
+    [period, fiscalYearStartMonth]
+  );
 
   const trialBalance = useMemo(
     () => computeTrialBalance(accounts, entries, trialBalanceStage),
@@ -745,7 +757,12 @@ export const ReportsPage: React.FC = () => {
                     </h2>
                     <p className="text-xs text-slate-500 dark:text-slate-400">
                       {t('reports.incomeStatementDesc')}
-                      {periodBounds ? ` (${periodBounds.start} – ${periodBounds.end})` : ''}
+                      {periodBounds
+                        ? ` (${formatDisplayDate(periodBounds.start, dateFormat)} – ${formatDisplayDate(
+                            periodBounds.end,
+                            dateFormat
+                          )})`
+                        : ''}
                     </p>
                   </div>
 
@@ -777,17 +794,18 @@ export const ReportsPage: React.FC = () => {
                   </div>
                   <div className="space-y-1">
                     {incomeStatement.revenues.map((r) => (
-                      <AccountDrillDownRow
-                        key={r.account.id}
-                        account={r.account}
-                        amount={r.amount}
-                        entries={entries}
-                        currency={activeCurrency}
-                        isExpanded={expandedAccountIds.has(r.account.id)}
-                        onToggle={() => toggleAccountExpand(r.account.id)}
-                        onPreviewAttachment={(url, name) => setPreviewAttachment({ url, name })}
-                        accentColor="emerald"
-                      />
+                        <AccountDrillDownRow
+                          key={r.account.id}
+                          account={r.account}
+                          amount={r.amount}
+                          entries={entries}
+                          currency={activeCurrency}
+                          dateFormat={dateFormat}
+                          isExpanded={expandedAccountIds.has(r.account.id)}
+                          onToggle={() => toggleAccountExpand(r.account.id)}
+                          onPreviewAttachment={(url, name) => setPreviewAttachment({ url, name })}
+                          accentColor="emerald"
+                        />
                     ))}
                   </div>
                 </div>
@@ -811,6 +829,7 @@ export const ReportsPage: React.FC = () => {
                           amount={c.amount}
                           entries={entries}
                           currency={activeCurrency}
+                          dateFormat={dateFormat}
                           isExpanded={expandedAccountIds.has(c.account.id)}
                           onToggle={() => toggleAccountExpand(c.account.id)}
                           onPreviewAttachment={(url, name) => setPreviewAttachment({ url, name })}
@@ -846,6 +865,7 @@ export const ReportsPage: React.FC = () => {
                         amount={e.amount}
                         entries={entries}
                         currency={activeCurrency}
+                        dateFormat={dateFormat}
                         isExpanded={expandedAccountIds.has(e.account.id)}
                         onToggle={() => toggleAccountExpand(e.account.id)}
                         onPreviewAttachment={(url, name) => setPreviewAttachment({ url, name })}
@@ -886,7 +906,8 @@ export const ReportsPage: React.FC = () => {
                       {t('reports.tabBalanceSheet')}
                     </h2>
                     <p className="text-xs text-slate-500 dark:text-slate-400">
-                      {t('reports.balanceSheetDesc')} ({t('reports.asOfDate')}: {asOfDate})
+                      {t('reports.balanceSheetDesc')} ({t('reports.asOfDate')}:{' '}
+                      {formatDisplayDate(asOfDate, dateFormat)})
                     </p>
                   </div>
 
@@ -966,6 +987,7 @@ export const ReportsPage: React.FC = () => {
                           amount={a.amount}
                           entries={entries}
                           currency={activeCurrency}
+                          dateFormat={dateFormat}
                           isExpanded={expandedAccountIds.has(a.account.id)}
                           onToggle={() => toggleAccountExpand(a.account.id)}
                           onPreviewAttachment={(url, name) => setPreviewAttachment({ url, name })}
@@ -994,6 +1016,7 @@ export const ReportsPage: React.FC = () => {
                             amount={l.amount}
                             entries={entries}
                             currency={activeCurrency}
+                            dateFormat={dateFormat}
                             isExpanded={expandedAccountIds.has(l.account.id)}
                             onToggle={() => toggleAccountExpand(l.account.id)}
                             onPreviewAttachment={(url, name) =>
@@ -1022,6 +1045,7 @@ export const ReportsPage: React.FC = () => {
                             amount={eq.amount}
                             entries={entries}
                             currency={activeCurrency}
+                            dateFormat={dateFormat}
                             isExpanded={expandedAccountIds.has(eq.account.id)}
                             onToggle={() => toggleAccountExpand(eq.account.id)}
                             onPreviewAttachment={(url, name) =>
@@ -1052,9 +1076,11 @@ export const ReportsPage: React.FC = () => {
                       {t('reports.tabComparative')}
                     </h2>
                     <p className="text-xs text-slate-500 dark:text-slate-400">
-                      {t('reports.comparativeDesc')} ({comparativeWindows.priorStart} –{' '}
-                      {comparativeWindows.priorEnd} vs {comparativeWindows.currentStart} –{' '}
-                      {comparativeWindows.currentEnd})
+                      {t('reports.comparativeDesc')} (
+                      {formatDisplayDate(comparativeWindows.priorStart, dateFormat)} –{' '}
+                      {formatDisplayDate(comparativeWindows.priorEnd, dateFormat)} vs{' '}
+                      {formatDisplayDate(comparativeWindows.currentStart, dateFormat)} –{' '}
+                      {formatDisplayDate(comparativeWindows.currentEnd, dateFormat)})
                     </p>
                   </div>
 
@@ -1087,8 +1113,8 @@ export const ReportsPage: React.FC = () => {
                 {comparativeData.every((r) => r.prior === 0) && (
                   <p className="text-xs text-slate-500 dark:text-slate-400 neo-inset px-3.5 py-2.5 rounded-xl">
                     {t('reports.noPriorDataHint')
-                      .replace('{start}', comparativeWindows.priorStart)
-                      .replace('{end}', comparativeWindows.priorEnd)}
+                      .replace('{start}', formatDisplayDate(comparativeWindows.priorStart, dateFormat))
+                      .replace('{end}', formatDisplayDate(comparativeWindows.priorEnd, dateFormat))}
                   </p>
                 )}
 
@@ -1366,7 +1392,10 @@ export const ReportsPage: React.FC = () => {
                                 {lock.periodName}
                               </span>
                               <span className="text-xs font-mono px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 font-bold">
-                                {t('reports.lockedThrough').replace('{date}', lock.lockDate)}
+                                {t('reports.lockedThrough').replace(
+                                  '{date}',
+                                  formatDisplayDate(lock.lockDate, dateFormat)
+                                )}
                               </span>
                             </div>
                             {lock.notes && (
