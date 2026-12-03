@@ -95,7 +95,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
                   <strong>Install app</strong> or <strong>Add to Home screen</strong>.
                 </li>
                 <li>
-                  Offline Firestore caching runs automatically once installed.
+                  Offline app shell and on-device storage work automatically once installed.
                 </li>
               </ol>
             )}

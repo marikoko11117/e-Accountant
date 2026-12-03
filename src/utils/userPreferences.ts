@@ -1,7 +1,4 @@
 import { useEffect, useState } from 'react';
-import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
-import { db, isFirebaseConfigured } from '../config/firebase';
-import { IS_MOBILE_ONLY } from '../config/mobileMode';
 
 export type DateFormatPreference = 'YYYY-MM-DD' | 'MM/DD/YYYY' | 'DD/MM/YYYY';
 
@@ -15,7 +12,6 @@ export const FISCAL_MONTH_CHANGED_EVENT = 'e_accountant_fiscal_month_changed';
 export const DATE_FORMAT_CHANGED_EVENT = 'e_accountant_date_format_changed';
 
 let activePreferenceUid: string | null = null;
-let activePreferenceIsCloud = false;
 
 export function normalizeCurrencyCode(currency?: string | null): string {
   const code = (currency || '').trim().toUpperCase();
@@ -48,12 +44,10 @@ function dateFormatStorageKey(uid: string | null = activePreferenceUid): string 
   return uid ? `${DATE_FORMAT_PREFIX}${uid}` : `${DATE_FORMAT_PREFIX}default`;
 }
 
-export function setActivePreferenceContext(uid: string | null, isCloudSession = false): void {
+export function setActivePreferenceContext(uid: string | null): void {
   activePreferenceUid = uid;
-  activePreferenceIsCloud = Boolean(uid && isCloudSession);
 
   if (typeof window !== 'undefined' && window.localStorage && uid) {
-    // One-time migration if user-scoped currency doesn't exist yet and legacy key was customized
     const scopedKey = currencyStorageKey(uid);
     if (!window.localStorage.getItem(scopedKey)) {
       const legacy = window.localStorage.getItem(LEGACY_CURRENCY_KEY);
@@ -89,7 +83,7 @@ export function getPreferredCurrency(): string {
   }
 }
 
-export function setPreferredCurrency(currency: string, syncCloud = true): string {
+export function setPreferredCurrency(currency: string): string {
   const normalized = normalizeCurrencyCode(currency);
   if (typeof window !== 'undefined') {
     try {
@@ -98,9 +92,6 @@ export function setPreferredCurrency(currency: string, syncCloud = true): string
     } catch {
       // ignore storage errors
     }
-  }
-  if (syncCloud && activePreferenceIsCloud && activePreferenceUid) {
-    void saveUserPreferencesToFirestore(activePreferenceUid, { baseCurrency: normalized });
   }
   return normalized;
 }
@@ -115,7 +106,7 @@ export function getFiscalYearStartMonth(): number {
   }
 }
 
-export function setFiscalYearStartMonth(month: number, syncCloud = true): number {
+export function setFiscalYearStartMonth(month: number): number {
   const normalized = normalizeFiscalMonth(month);
   if (typeof window !== 'undefined') {
     try {
@@ -124,9 +115,6 @@ export function setFiscalYearStartMonth(month: number, syncCloud = true): number
     } catch {
       // ignore storage errors
     }
-  }
-  if (syncCloud && activePreferenceIsCloud && activePreferenceUid) {
-    void saveUserPreferencesToFirestore(activePreferenceUid, { fiscalYearStartMonth: normalized });
   }
   return normalized;
 }
@@ -141,7 +129,7 @@ export function getPreferredDateFormat(): DateFormatPreference {
   }
 }
 
-export function setPreferredDateFormat(format: DateFormatPreference, syncCloud = true): DateFormatPreference {
+export function setPreferredDateFormat(format: DateFormatPreference): DateFormatPreference {
   const normalized = normalizeDateFormat(format);
   if (typeof window !== 'undefined') {
     try {
@@ -150,9 +138,6 @@ export function setPreferredDateFormat(format: DateFormatPreference, syncCloud =
     } catch {
       // ignore storage errors
     }
-  }
-  if (syncCloud && activePreferenceIsCloud && activePreferenceUid) {
-    void saveUserPreferencesToFirestore(activePreferenceUid, { dateFormat: normalized });
   }
   return normalized;
 }
@@ -216,68 +201,4 @@ export function usePreferredDateFormat(): [
   };
 
   return [format, update];
-}
-
-export async function saveUserPreferencesToFirestore(
-  uid: string,
-  patch: {
-    email?: string | null;
-    displayName?: string | null;
-    baseCurrency?: string;
-    fiscalYearStartMonth?: number;
-    dateFormat?: DateFormatPreference;
-    preferredLanguage?: string;
-    theme?: string;
-  }
-): Promise<void> {
-  if (IS_MOBILE_ONLY || !isFirebaseConfigured || !db || !uid) return;
-  try {
-    const userRef = doc(db, 'users', uid);
-    const clean: Record<string, unknown> = {
-      uid,
-      updatedAt: serverTimestamp(),
-    };
-    if (patch.email !== undefined) clean.email = patch.email;
-    if (patch.displayName !== undefined) clean.displayName = patch.displayName;
-    if (patch.baseCurrency !== undefined) {
-      clean.baseCurrency = normalizeCurrencyCode(patch.baseCurrency);
-    }
-    if (patch.fiscalYearStartMonth !== undefined) {
-      clean.fiscalYearStartMonth = normalizeFiscalMonth(patch.fiscalYearStartMonth);
-    }
-    if (patch.dateFormat !== undefined) {
-      clean.dateFormat = normalizeDateFormat(patch.dateFormat);
-    }
-    if (patch.preferredLanguage !== undefined) clean.preferredLanguage = patch.preferredLanguage;
-    if (patch.theme !== undefined) clean.theme = patch.theme;
-
-    await setDoc(userRef, clean, { merge: true });
-  } catch (err) {
-    console.warn('Unable to save user preferences to Firestore:', err);
-  }
-}
-
-export async function syncUserPreferencesFromFirestore(uid: string): Promise<void> {
-  if (IS_MOBILE_ONLY || !isFirebaseConfigured || !db || !uid) return;
-  try {
-    const userRef = doc(db, 'users', uid);
-    const snap = await getDoc(userRef);
-    if (!snap.exists()) return;
-    const data = snap.data() as {
-      baseCurrency?: string;
-      fiscalYearStartMonth?: number;
-      dateFormat?: DateFormatPreference;
-    };
-    if (data.baseCurrency) {
-      setPreferredCurrency(data.baseCurrency, false);
-    }
-    if (typeof data.fiscalYearStartMonth === 'number') {
-      setFiscalYearStartMonth(data.fiscalYearStartMonth, false);
-    }
-    if (data.dateFormat) {
-      setPreferredDateFormat(data.dateFormat, false);
-    }
-  } catch (err) {
-    console.warn('Unable to load user preferences from Firestore:', err);
-  }
 }

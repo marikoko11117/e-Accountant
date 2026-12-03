@@ -17,10 +17,13 @@ function downloadCSVFile(csvContent: string, fileName: string) {
   const link = document.createElement('a');
   link.setAttribute('href', url);
   link.setAttribute('download', fileName);
+  link.style.display = 'none';
   document.body.appendChild(link);
   link.click();
-  document.body.removeChild(link);
-  URL.revokeObjectURL(url);
+  setTimeout(() => {
+    link.remove();
+    URL.revokeObjectURL(url);
+  }, 1500);
 }
 
 /**

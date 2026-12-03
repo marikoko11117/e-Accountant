@@ -1,14 +1,4 @@
 import {
-  collection,
-  doc,
-  getDocs,
-  setDoc,
-  deleteDoc,
-  updateDoc,
-} from 'firebase/firestore';
-import { db, isFirebaseConfigured } from '../config/firebase';
-import { isLocalOnlyMode } from '../config/demoMode';
-import {
   RecurringSchedule,
   RecurringFrequency,
   RecurringAutoReversalConfig,
@@ -21,51 +11,32 @@ import { getPreferredCurrency } from '../utils/money';
 
 const RECURRING_STORAGE_KEY_PREFIX = 'e_accountant_recurring_';
 
-function stripUndefined<T>(value: T): T {
-  if (Array.isArray(value)) {
-    return value.map((item) => stripUndefined(item)) as unknown as T;
-  }
-  if (value && typeof value === 'object' && !(value instanceof Date)) {
-    const out: Record<string, unknown> = {};
-    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
-      if (v !== undefined) {
-        out[k] = stripUndefined(v);
-      }
-    }
-    return out as T;
-  }
-  return value;
-}
-
-function getDemoRecurringKey(userId: string): string {
+function getRecurringKey(userId: string): string {
   return `${RECURRING_STORAGE_KEY_PREFIX}${userId}`;
 }
 
-function loadDemoRecurring(userId: string): RecurringSchedule[] {
+function loadLocalRecurring(userId: string): RecurringSchedule[] {
   try {
-    const raw = localStorage.getItem(getDemoRecurringKey(userId));
+    const raw = localStorage.getItem(getRecurringKey(userId));
     if (raw) return JSON.parse(raw);
   } catch (err) {
-    console.error('Failed to load demo recurring schedules:', err);
+    console.error('Failed to load recurring schedules:', err);
   }
   return [];
 }
 
-function saveDemoRecurring(userId: string, schedules: RecurringSchedule[]): void {
+function saveLocalRecurring(userId: string, schedules: RecurringSchedule[]): void {
   try {
-    localStorage.setItem(getDemoRecurringKey(userId), JSON.stringify(schedules));
+    localStorage.setItem(getRecurringKey(userId), JSON.stringify(schedules));
   } catch (err) {
-    console.error('Failed to save demo recurring schedules:', err);
+    console.error('Failed to save recurring schedules:', err);
   }
 }
 
-/**
- * Calculate the next run date based on frequency.
- */
 export function calculateNextRunDate(currentDateStr: string, frequency: RecurringFrequency): string {
   const [yearStr, monthStr, dayStr] = currentDateStr.split('-');
   const year = parseInt(yearStr, 10);
-  const month = parseInt(monthStr, 10) - 1; // 0-indexed
+  const month = parseInt(monthStr, 10) - 1;
   const day = parseInt(dayStr, 10);
 
   const d = new Date(year, month, day);
@@ -99,9 +70,6 @@ export function calculateNextRunDate(currentDateStr: string, frequency: Recurrin
   return `${nextY}-${nextM}-${nextD}`;
 }
 
-/**
- * Calculate the accrual auto-reversal date based on the posting date and config.
- */
 export function calculateAutoReversalDate(
   runDateStr: string,
   config: RecurringAutoReversalConfig
@@ -124,16 +92,12 @@ export function calculateAutoReversalDate(
     return `${nextY}-${nextM}-${nextD}`;
   }
 
-  // Default: 'first_day_next_month'
   const nextMonthDate = new Date(year, month + 1, 1);
   const nextY = nextMonthDate.getFullYear();
   const nextM = String(nextMonthDate.getMonth() + 1).padStart(2, '0');
   return `${nextY}-${nextM}-01`;
 }
 
-/**
- * Generate starter recurring schedules if none exist.
- */
 export function generateDefaultRecurringSchedules(
   userId: string,
   accounts: Account[]
@@ -287,129 +251,59 @@ export function generateDefaultRecurringSchedules(
   ];
 }
 
-/**
- * Fetch all recurring schedules for user.
- */
 export async function getRecurringSchedules(
   userId: string,
   _accounts: Account[],
-  isDemo = false
+  _isDemo = false
 ): Promise<RecurringSchedule[]> {
-  if (isDemo || isLocalOnlyMode() || !isFirebaseConfigured || !db) {
-    return loadDemoRecurring(userId);
-  }
-
-  try {
-    const colRef = collection(db, 'users', userId, 'recurringSchedules');
-    const snap = await getDocs(colRef);
-    if (snap.empty) {
-      return [];
-    }
-
-    const list: RecurringSchedule[] = [];
-    snap.forEach((d) => list.push(d.data() as RecurringSchedule));
-    return list;
-  } catch (err) {
-    console.error('Error fetching recurring schedules from Firestore:', err);
-    return loadDemoRecurring(userId);
-  }
+  return loadLocalRecurring(userId);
 }
 
-/**
- * Save / Create a recurring schedule.
- */
 export async function saveRecurringSchedule(
   userId: string,
   schedule: RecurringSchedule,
-  isDemo = false
+  _isDemo = false
 ): Promise<RecurringSchedule> {
   const updated: RecurringSchedule = {
     ...schedule,
     updatedAt: new Date().toISOString(),
   };
 
-  if (isDemo || isLocalOnlyMode() || !isFirebaseConfigured || !db) {
-    const list = loadDemoRecurring(userId);
-    const existingIdx = list.findIndex((s) => s.id === updated.id);
-    if (existingIdx !== -1) {
-      list[existingIdx] = updated;
-    } else {
-      list.unshift(updated);
-    }
-    saveDemoRecurring(userId, list);
-    return updated;
+  const list = loadLocalRecurring(userId);
+  const existingIdx = list.findIndex((s) => s.id === updated.id);
+  if (existingIdx !== -1) {
+    list[existingIdx] = updated;
+  } else {
+    list.unshift(updated);
   }
-
-  try {
-    const docRef = doc(db, 'users', userId, 'recurringSchedules', updated.id);
-    await setDoc(docRef, stripUndefined(updated));
-    return updated;
-  } catch (err) {
-    console.error('Error saving recurring schedule in Firestore:', err);
-    throw err;
-  }
+  saveLocalRecurring(userId, list);
+  return updated;
 }
 
-/**
- * Delete a recurring schedule.
- */
 export async function deleteRecurringSchedule(
   userId: string,
   scheduleId: string,
-  isDemo = false
+  _isDemo = false
 ): Promise<void> {
-  if (isDemo || isLocalOnlyMode() || !isFirebaseConfigured || !db) {
-    const list = loadDemoRecurring(userId).filter((s) => s.id !== scheduleId);
-    saveDemoRecurring(userId, list);
-    return;
-  }
-
-  try {
-    const docRef = doc(db, 'users', userId, 'recurringSchedules', scheduleId);
-    await deleteDoc(docRef);
-  } catch (err) {
-    console.error('Error deleting recurring schedule in Firestore:', err);
-    throw err;
-  }
+  const list = loadLocalRecurring(userId).filter((s) => s.id !== scheduleId);
+  saveLocalRecurring(userId, list);
 }
 
-/**
- * Toggle Active / Paused state.
- */
 export async function toggleRecurringScheduleActive(
   userId: string,
   scheduleId: string,
   isActive: boolean,
-  isDemo = false
+  _isDemo = false
 ): Promise<void> {
-  if (isDemo || isLocalOnlyMode() || !isFirebaseConfigured || !db) {
-    const list = loadDemoRecurring(userId);
-    const item = list.find((s) => s.id === scheduleId);
-    if (item) {
-      item.isActive = isActive;
-      item.updatedAt = new Date().toISOString();
-      saveDemoRecurring(userId, list);
-    }
-    return;
-  }
-
-  try {
-    const docRef = doc(db, 'users', userId, 'recurringSchedules', scheduleId);
-    await updateDoc(docRef, { isActive, updatedAt: new Date().toISOString() });
-  } catch (err) {
-    console.error('Error toggling recurring schedule:', err);
-    throw err;
+  const list = loadLocalRecurring(userId);
+  const item = list.find((s) => s.id === scheduleId);
+  if (item) {
+    item.isActive = isActive;
+    item.updatedAt = new Date().toISOString();
+    saveLocalRecurring(userId, list);
   }
 }
 
-/**
- * Execute a recurring occurrence:
- * 1. Creates the journal entry in ledger.
- * 2. Advances the nextRunDate by frequency.
- * 3. If autoReversal is enabled, creates the reversing entry (swapping debits and credits)
- *    on the calculated reversal date.
- * 4. Logs to history.
- */
 export async function executeRecurringSchedule(
   userId: string,
   schedule: RecurringSchedule,
@@ -426,7 +320,6 @@ export async function executeRecurringSchedule(
   const refNum = `${schedule.referencePrefix}-${runDate.replace(/-/g, '')}`;
   const activeCurrency = getPreferredCurrency();
 
-  // 1. Post the original journal entry
   const supportedFrequency =
     schedule.frequency === 'semiannually' ? 'annually' : schedule.frequency;
   const entryNature =
@@ -464,20 +357,18 @@ export async function executeRecurringSchedule(
   let reversalEntryNumber: string | null = null;
   let reversalDate: string | null = null;
 
-  // 2. If Auto-Reversal is enabled, automatically generate and post the reversed entry!
   if (schedule.autoReversal && schedule.autoReversal.enabled) {
     reversalDate = calculateAutoReversalDate(runDate, schedule.autoReversal);
     const prefix = schedule.autoReversal.memoPrefix || 'AUTO-REVERSAL ACCRUAL: ';
 
-    // Invert debits and credits
     const reversedLines = schedule.lines.map((l, idx) => ({
       accountId: l.accountId,
       accountCode: l.accountCode,
       accountName: l.accountName,
       accountType: l.accountType,
       accountRef: l.accountRef,
-      debit: l.credit, // SWAP
-      credit: l.debit, // SWAP
+      debit: l.credit,
+      credit: l.debit,
       lineDescription: `${prefix}${l.lineDescription}`,
       orderIndex: idx,
     }));
@@ -502,10 +393,8 @@ export async function executeRecurringSchedule(
     reversalEntryNumber = reversalEntry.entryNumber;
   }
 
-  // 3. Advance nextRunDate
   const nextDate = calculateNextRunDate(runDate, schedule.frequency);
 
-  // 4. Record history log
   const logItem: RecurringExecutionLog = {
     id: `log-${Date.now()}`,
     timestamp: new Date().toISOString(),

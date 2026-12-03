@@ -10,7 +10,6 @@ import {
   Smartphone,
   Download,
   Settings,
-  Cloud,
   HardDrive,
 } from 'lucide-react';
 import { useTheme } from '../../context/ThemeContext';
@@ -30,11 +29,9 @@ const PWAInstallButtonLazy = !IS_MOBILE_ONLY
     )
   : null;
 
-const APKExportModalLazy = !IS_MOBILE_ONLY
-  ? React.lazy(() =>
-      import('../mobile/APKExportModal').then((m) => ({ default: m.APKExportModal }))
-    )
-  : null;
+const APKExportModalLazy = React.lazy(() =>
+  import('../mobile/APKExportModal').then((m) => ({ default: m.APKExportModal }))
+);
 
 interface TopbarProps {
   onToggleMobileNav?: () => void;
@@ -97,7 +94,7 @@ export const Topbar: React.FC<TopbarProps> = ({
   return (
     <>
       <header className="sticky top-0 z-topbar min-h-14 md:min-h-16 pt-[env(safe-area-inset-top)] bg-[var(--neo-surface)] border-b border-slate-200/70 dark:border-slate-800/80 px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-4">
-        <div className="flex items-center space-x-2 sm:space-x-3 min-w-0 shrink-0">
+        <div className="flex items-center space-x-2 sm:space-x-3 min-w-0">
           {onToggleMobileNav && (
             <button
               type="button"
@@ -119,29 +116,13 @@ export const Topbar: React.FC<TopbarProps> = ({
             } items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold whitespace-nowrap ${
               syncMode === 'demo'
                 ? 'bg-amber-500/15 text-amber-800 dark:text-amber-200 border border-amber-500/40'
-                : syncMode === 'cloud'
-                  ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-                  : 'neo-inset text-slate-600 dark:text-slate-300'
+                : 'neo-inset text-slate-600 dark:text-slate-300'
             }`}
-            title={
-              syncMode === 'demo'
-                ? t('sync.demoDeviceOnly')
-                : syncMode === 'local'
-                  ? t('sync.localDeviceOnly')
-                  : t('sync.cloudSynced')
-            }
+            title={syncMode === 'demo' ? t('sync.demoDeviceOnly') : t('sync.localDeviceOnly')}
           >
-            {syncMode === 'cloud' ? (
-              <Cloud className="w-3.5 h-3.5 shrink-0" />
-            ) : (
-              <HardDrive className="w-3.5 h-3.5 shrink-0" />
-            )}
+            <HardDrive className="w-3.5 h-3.5 shrink-0" />
             <span>
-              {syncMode === 'demo'
-                ? t('auth.demoActiveBadge')
-                : syncMode === 'local'
-                  ? t('sync.localDeviceOnly')
-                  : t('sync.cloudSynced')}
+              {syncMode === 'demo' ? t('auth.demoActiveBadge') : t('sync.localDeviceOnly')}
             </span>
           </span>
         </div>
@@ -173,16 +154,6 @@ export const Topbar: React.FC<TopbarProps> = ({
                 </button>
               )}
 
-              <button
-                type="button"
-                onClick={() => setApkModalOpen(true)}
-                className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl neo-btn text-xs font-semibold text-slate-700 dark:text-slate-200 hover:text-brand-600 dark:hover:text-brand-400 whitespace-nowrap shrink-0"
-                title="Export Mobile-Only Android APK Bundle (.zip)"
-              >
-                <Download className="w-3.5 h-3.5 shrink-0" />
-                <span>APK</span>
-              </button>
-
               {PWAInstallButtonLazy && (
                 <div className="hidden xl:block">
                   <Suspense fallback={null}>
@@ -192,6 +163,17 @@ export const Topbar: React.FC<TopbarProps> = ({
               )}
             </>
           )}
+
+          <button
+            type="button"
+            onClick={() => setApkModalOpen(true)}
+            className="inline-flex items-center gap-1 px-2.5 py-2 min-h-[40px] rounded-xl neo-btn text-xs font-semibold text-slate-700 dark:text-slate-200 hover:text-brand-600 dark:hover:text-brand-400 whitespace-nowrap shrink-0"
+            title="Download / Export Android APK"
+            aria-label="Download / Export Android APK"
+          >
+            <Download className="w-3.5 h-3.5 shrink-0" />
+            <span>APK</span>
+          </button>
 
           {onOpenCommandPalette && (
             <button
@@ -291,7 +273,7 @@ export const Topbar: React.FC<TopbarProps> = ({
         </div>
       </header>
 
-      {!IS_MOBILE_ONLY && APKExportModalLazy && apkModalOpen && (
+      {apkModalOpen && (
         <Suspense fallback={null}>
           <APKExportModalLazy isOpen={apkModalOpen} onClose={() => setApkModalOpen(false)} />
         </Suspense>

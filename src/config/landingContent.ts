@@ -671,7 +671,7 @@ export const LANDING_CONTENT: Record<Language, LandingContent> = {
         title: 'Open in browser',
         subtitle: 'Use the web app immediately on laptop, tablet, or phone.',
         openBtn: 'Open web app',
-        note: 'Supports browser storage in Demo mode when enabled, or email sign-in when cloud storage is configured.',
+        note: 'Saves profiles and books directly in your browser storage, with optional Demo mode when enabled.',
       },
       playCard: {
         title: 'Google Play',
@@ -699,7 +699,7 @@ export const LANDING_CONTENT: Record<Language, LandingContent> = {
           id: 'where-data-stored',
           question: 'Where is my data stored?',
           answer:
-            'In the standalone Android APK, all books, accounts, entries, receipts, and PINs stay locally on your device. In the web app, signed-in accounts use owner-scoped Firebase storage, while Demo mode stays only in your browser.',
+            'In both the standalone Android APK and browser web app, your profiles, books, accounts, entries, receipts, and optional 4-digit PIN lock are stored locally on your device.',
         },
         {
           id: 'work-offline',
@@ -735,7 +735,7 @@ export const LANDING_CONTENT: Record<Language, LandingContent> = {
           id: 'delete-data',
           question: 'How do I delete my data?',
           answer:
-            'Go to Settings → Data Rights & Account Deletion, optionally download a JSON backup first, and type the confirmation phrase to erase all local device data or delete your cloud account and records permanently.',
+            'Go to Settings → Data Rights & Account Deletion, optionally download a JSON backup first, and type the confirmation phrase to erase all local device data and your profile.',
         },
       ],
     },
@@ -1087,7 +1087,7 @@ export const LANDING_CONTENT: Record<Language, LandingContent> = {
         title: '在浏览器中打开',
         subtitle: '无需下载安装包，在电脑、平板或手机浏览器中直接使用。',
         openBtn: '打开网页版',
-        note: '支持启用后的本地演示模式，或使用邮箱登录（配置云端存储时）。',
+        note: '将数据与本地账户安全保存在浏览器本机存储中，启用时亦支持演示模式。',
       },
       playCard: {
         title: 'Google Play 商店',
@@ -1115,7 +1115,7 @@ export const LANDING_CONTENT: Record<Language, LandingContent> = {
           id: 'where-data-stored',
           question: '我的账目数据保存在哪里？',
           answer:
-            '在 Android 独立版中，所有账本、科目、分录、票据和 PIN 密码都保存在手机本地。在网页版中，登录账号使用个人隔离的 Firebase 存储，演示模式则仅留在当前浏览器。',
+            '无论是在 Android 独立版还是网页版中，您的个人资料、账本、科目、分录、票据和可选 4 位 PIN 密码均保存在当前设备的本地存储中。',
         },
         {
           id: 'work-offline',
@@ -1151,7 +1151,7 @@ export const LANDING_CONTENT: Record<Language, LandingContent> = {
           id: 'delete-data',
           question: '如何彻底删除我的数据？',
           answer:
-            '前往「设置 → 数据权利与账户删除」，如有需要可先下载 JSON 备份，然后输入确认短语即可清除本地所有账本数据或永久删除云端账户与记录。',
+            '前往「设置 → 数据权利与账户删除」，如有需要可先下载 JSON 备份，然后输入确认短语即可彻底清除当前设备上的全部账本数据与资料。',
         },
       ],
     },

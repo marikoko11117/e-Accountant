@@ -29,7 +29,6 @@ import { useLanguage } from '../context/LanguageContext';
 import { useTheme } from '../context/ThemeContext';
 import { useMobilePreview } from '../context/MobilePreviewContext';
 import { useOnboardingTour } from '../context/OnboardingTourContext';
-import { FIREBASE_RUNTIME_SUMMARY } from '../config/firebase';
 import {
   downloadWorkspaceBackup,
   parseWorkspaceBackup,
@@ -61,7 +60,7 @@ import {
   getThemeSurfaceHex,
   normalizeHexColor,
 } from '../utils/colorUtils';
-import { IS_MOBILE_ONLY } from '../config/mobileMode';
+import { IS_MOBILE_ONLY, ANDROID_PACKAGE_ID } from '../config/mobileMode';
 import {
   COMMON_CURRENCIES,
   formatMoney,
@@ -89,18 +88,16 @@ const PWAInstallButtonLazy = !IS_MOBILE_ONLY
     )
   : null;
 
-const APKExportModalLazy = !IS_MOBILE_ONLY
-  ? React.lazy(() =>
-      import('../components/mobile/APKExportModal').then((m) => ({
-        default: m.APKExportModal,
-      }))
-    )
-  : null;
+const APKExportModalLazy = React.lazy(() =>
+  import('../components/mobile/APKExportModal').then((m) => ({
+    default: m.APKExportModal,
+  }))
+);
 
 const DATE_FORMAT_OPTIONS: DateFormatPreference[] = ['YYYY-MM-DD', 'MM/DD/YYYY', 'DD/MM/YYYY'];
 
 export const SettingsPage: React.FC = () => {
-  const { user, isDemo, isLocalOnly, updateAccountPin } = useAuth();
+  const { user, isDemo, updateAccountPin } = useAuth();
   const { t, language, setLanguage } = useLanguage();
   const {
     appearance,
@@ -304,7 +301,7 @@ export const SettingsPage: React.FC = () => {
 
   const handleCopyPackageId = async () => {
     try {
-      await navigator.clipboard.writeText(FIREBASE_RUNTIME_SUMMARY.androidPackageId);
+      await navigator.clipboard.writeText(ANDROID_PACKAGE_ID);
       setCopiedPkg(true);
       setTimeout(() => setCopiedPkg(false), 2000);
     } catch {
@@ -342,11 +339,7 @@ export const SettingsPage: React.FC = () => {
             <span>{t('settings.profileTitle')}</span>
           </h2>
           <span className="font-mono text-[11px] font-semibold text-slate-600 dark:text-slate-300 neo-inset px-2.5 py-1 rounded-lg w-fit">
-            {isDemo
-              ? t('settings.firebaseDemo')
-              : isLocalOnly || syncMode === 'local'
-                ? t('auth.localVaultBadge')
-                : t('settings.firebaseConnected')}
+            {isDemo ? t('settings.storageDemo') : t('auth.localVaultBadge')}
           </span>
         </div>
 
@@ -384,95 +377,101 @@ export const SettingsPage: React.FC = () => {
         )}
       </div>
 
-      {/* Display Mode (Web Studio) vs Standalone PIN Security (Mobile-Only) */}
+      {/* Display Mode (Web Studio) & Android APK Export */}
       <div className="p-6 rounded-3xl neo-card space-y-4">
-        {!IS_MOBILE_ONLY && (
-          <>
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-              <div className="space-y-1">
-                <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center space-x-2">
-                  {inMobileMode ? (
-                    <Monitor className="w-4 h-4 text-brand-500" />
-                  ) : (
-                    <Smartphone className="w-4 h-4 text-brand-500" />
-                  )}
-                  <span>Mobile UI Preview &amp; Android APK Export</span>
-                </h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed max-w-xl">
-                  {inMobileMode
-                    ? 'Mobile UI Preview is active with bottom tab navigation, touch cards, and mobile drawer.'
-                    : 'Preview the mobile UI or export the standalone mobile-only Android APK bundle (without web chrome or Mobile Preview).'}
-                </p>
-              </div>
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div className="space-y-1">
+            <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center space-x-2">
+              {!IS_MOBILE_ONLY && inMobileMode ? (
+                <Monitor className="w-4 h-4 text-brand-500" />
+              ) : (
+                <Smartphone className="w-4 h-4 text-brand-500" />
+              )}
+              <span>
+                {IS_MOBILE_ONLY
+                  ? 'Android APK & App Package Export'
+                  : 'Mobile UI Preview & Android APK Export'}
+              </span>
+            </h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed max-w-xl">
+              {IS_MOBILE_ONLY
+                ? 'Download the installable Android APK or export the standalone mobile build kit.'
+                : inMobileMode
+                  ? 'Mobile UI Preview is active with bottom tab navigation, touch cards, and mobile drawer.'
+                  : 'Preview the mobile UI or export the standalone mobile-only Android APK bundle (without web chrome or Mobile Preview).'}
+            </p>
+          </div>
 
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setApkModalOpen(true)}
-                  className="neo-btn inline-flex items-center justify-center space-x-2 px-4 py-2.5 text-xs font-bold whitespace-nowrap"
-                >
-                  <Download className="w-4 h-4 text-brand-600 dark:text-brand-400" />
-                  <span>Export APK</span>
-                </button>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setApkModalOpen(true)}
+              className={`${
+                IS_MOBILE_ONLY ? 'neo-btn-primary' : 'neo-btn'
+              } inline-flex items-center justify-center space-x-2 px-4 py-2.5 min-h-[44px] text-xs font-bold whitespace-nowrap`}
+            >
+              <Download className={`w-4 h-4 ${IS_MOBILE_ONLY ? '' : 'text-brand-600 dark:text-brand-400'}`} />
+              <span>Export APK</span>
+            </button>
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (inMobileMode) {
-                      exitMobilePreview();
-                    } else {
-                      enterMobilePreview('/settings');
-                    }
-                  }}
-                  className="neo-btn-primary inline-flex items-center justify-center space-x-2 px-5 py-2.5 text-xs font-bold whitespace-nowrap"
-                >
-                  {inMobileMode ? (
-                    <>
-                      <Monitor className="w-4 h-4" />
-                      <span>Switch to Desktop UI</span>
-                    </>
-                  ) : (
-                    <>
-                      <Smartphone className="w-4 h-4" />
-                      <span>Open Mobile Preview</span>
-                    </>
-                  )}
-                </button>
-              </div>
-            </div>
-
-            {!inMobileMode && (
-              <div className="p-3.5 rounded-2xl neo-inset flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs">
-                <span className="font-semibold text-slate-700 dark:text-slate-300">
-                  Target Mobile Viewport Size
-                </span>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setDevicePreset('android')}
-                    className={`px-3 py-1.5 rounded-lg font-semibold transition-colors ${
-                      devicePreset === 'android'
-                        ? 'neo-btn-primary'
-                        : 'neo-btn text-slate-600 dark:text-slate-300'
-                    }`}
-                  >
-                    Android Phone (412px)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setDevicePreset('compact')}
-                    className={`px-3 py-1.5 rounded-lg font-semibold transition-colors ${
-                      devicePreset === 'compact'
-                        ? 'neo-btn-primary'
-                        : 'neo-btn text-slate-600 dark:text-slate-300'
-                    }`}
-                  >
-                    Compact Phone (375px)
-                  </button>
-                </div>
-              </div>
+            {!IS_MOBILE_ONLY && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (inMobileMode) {
+                    exitMobilePreview();
+                  } else {
+                    enterMobilePreview('/settings');
+                  }
+                }}
+                className="neo-btn-primary inline-flex items-center justify-center space-x-2 px-5 py-2.5 min-h-[44px] text-xs font-bold whitespace-nowrap"
+              >
+                {inMobileMode ? (
+                  <>
+                    <Monitor className="w-4 h-4" />
+                    <span>Switch to Desktop UI</span>
+                  </>
+                ) : (
+                  <>
+                    <Smartphone className="w-4 h-4" />
+                    <span>Open Mobile Preview</span>
+                  </>
+                )}
+              </button>
             )}
-          </>
+          </div>
+        </div>
+
+        {!IS_MOBILE_ONLY && !inMobileMode && (
+          <div className="p-3.5 rounded-2xl neo-inset flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs">
+            <span className="font-semibold text-slate-700 dark:text-slate-300">
+              Target Mobile Viewport Size
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setDevicePreset('android')}
+                className={`px-3 py-1.5 rounded-lg font-semibold transition-colors ${
+                  devicePreset === 'android'
+                    ? 'neo-btn-primary'
+                    : 'neo-btn text-slate-600 dark:text-slate-300'
+                }`}
+              >
+                Android Phone (412px)
+              </button>
+              <button
+                type="button"
+                onClick={() => setDevicePreset('compact')}
+                className={`px-3 py-1.5 rounded-lg font-semibold transition-colors ${
+                  devicePreset === 'compact'
+                    ? 'neo-btn-primary'
+                    : 'neo-btn text-slate-600 dark:text-slate-300'
+                }`}
+              >
+                Compact Phone (375px)
+              </button>
+            </div>
+          </div>
         )}
 
         {/* On-Device Mobile App Lock (4-Digit PIN) */}
@@ -1037,18 +1036,12 @@ export const SettingsPage: React.FC = () => {
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold">
             <span
               className={
-                syncMode === 'cloud'
-                  ? 'text-emerald-700 dark:text-emerald-300'
-                  : syncMode === 'demo'
-                    ? 'text-amber-700 dark:text-amber-300'
-                    : 'text-slate-700 dark:text-slate-300'
+                syncMode === 'demo'
+                  ? 'text-amber-700 dark:text-amber-300'
+                  : 'text-emerald-700 dark:text-emerald-300'
               }
             >
-              {syncMode === 'cloud'
-                ? t('sync.cloudSynced')
-                : syncMode === 'demo'
-                  ? t('sync.demoDeviceOnly')
-                  : t('sync.localDeviceOnly')}
+              {syncMode === 'demo' ? t('sync.demoDeviceOnly') : t('sync.localDeviceOnly')}
             </span>
             <div className="flex flex-wrap items-center gap-2">
               <button
@@ -1172,7 +1165,7 @@ export const SettingsPage: React.FC = () => {
               <span className="font-sans text-[11px] text-slate-500 block">Android Package ID (Capacitor)</span>
               <div className="flex items-center justify-between gap-2">
                 <strong className="text-slate-900 dark:text-white truncate">
-                  {FIREBASE_RUNTIME_SUMMARY.androidPackageId}
+                  {ANDROID_PACKAGE_ID}
                 </strong>
                 <button
                   type="button"
@@ -1196,15 +1189,13 @@ export const SettingsPage: React.FC = () => {
             </div>
           </div>
 
-          {!IS_MOBILE_ONLY && (
-            <div className="pt-2 border-t border-slate-200/70 dark:border-slate-800 flex items-start gap-2.5 text-xs text-slate-600 dark:text-slate-300">
-              <Smartphone className="w-4 h-4 text-brand-600 shrink-0 mt-0.5" />
-              <p className="leading-relaxed">
-                Install directly onto Android as an offline-ready standalone app, or export the{' '}
-                <code className="font-mono font-semibold">{FIREBASE_RUNTIME_SUMMARY.androidPackageId}</code> mobile-only Android APK build kit without cloud accounts.
-              </p>
-            </div>
-          )}
+          <div className="pt-2 border-t border-slate-200/70 dark:border-slate-800 flex items-start gap-2.5 text-xs text-slate-600 dark:text-slate-300">
+            <Smartphone className="w-4 h-4 text-brand-600 shrink-0 mt-0.5" />
+            <p className="leading-relaxed">
+              Install directly onto Android as an offline-ready standalone app, or export the{' '}
+              <code className="font-mono font-semibold">{ANDROID_PACKAGE_ID}</code> mobile-only Android APK build kit without cloud accounts.
+            </p>
+          </div>
         </div>
       </div>
 
@@ -1348,7 +1339,7 @@ export const SettingsPage: React.FC = () => {
         </div>
       </Modal>
 
-      {!IS_MOBILE_ONLY && APKExportModalLazy && apkModalOpen && (
+      {apkModalOpen && (
         <Suspense fallback={null}>
           <APKExportModalLazy
             isOpen={apkModalOpen}

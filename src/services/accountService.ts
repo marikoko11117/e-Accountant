@@ -1,24 +1,10 @@
-import {
-  collection,
-  doc,
-  getDocs,
-  setDoc,
-  updateDoc,
-  deleteDoc,
-  query,
-  where,
-  writeBatch,
-  serverTimestamp,
-} from 'firebase/firestore';
-import { db, isFirebaseConfigured, handleFirestoreError, OperationType } from '../config/firebase';
-import { isLocalOnlyMode } from '../config/demoMode';
 import { Account, inferAccountSubtype } from '../types/account';
 import { DEFAULT_BOOK_ID } from './bookService';
 import { emitSearchDataChanged } from '../hooks/useSearchIndex';
 import { getJournalEntries } from './journalService';
 import { toCents, fromCents } from '../utils/money';
 
-const DEMO_ACCOUNTS_STORAGE_KEY_PREFIX = 'e_accountant_accounts_';
+const ACCOUNTS_STORAGE_KEY_PREFIX = 'e_accountant_accounts_';
 
 export interface BalanceRepairChange {
   accountId: string;
@@ -26,22 +12,6 @@ export interface BalanceRepairChange {
   name: string;
   oldBalance: number;
   newBalance: number;
-}
-
-function toIsoString(val: unknown): string {
-  if (!val) return '';
-  if (typeof val === 'string') return val;
-  if (val instanceof Date) return val.toISOString();
-  if (typeof val === 'object') {
-    const maybeTs = val as { toDate?: () => Date; seconds?: number };
-    if (typeof maybeTs.toDate === 'function') {
-      return maybeTs.toDate().toISOString();
-    }
-    if (typeof maybeTs.seconds === 'number') {
-      return new Date(maybeTs.seconds * 1000).toISOString();
-    }
-  }
-  return String(val);
 }
 
 // Standard Full Chart of Accounts (includes contra-asset and detailed expense categories)
@@ -111,13 +81,13 @@ export const SIMPLE_ACCOUNTS_TEMPLATE: Omit<Account, 'id' | 'currentBalance' | '
 
 export const CONTRA_ACCOUNT_CODES = new Set<string>(['1210', '1510']);
 
-function getDemoStorageKey(userId: string): string {
-  return `${DEMO_ACCOUNTS_STORAGE_KEY_PREFIX}${userId}`;
+function getAccountsStorageKey(userId: string): string {
+  return `${ACCOUNTS_STORAGE_KEY_PREFIX}${userId}`;
 }
 
-function loadDemoAccounts(userId: string): Account[] {
+function loadLocalAccounts(userId: string): Account[] {
   try {
-    const raw = localStorage.getItem(getDemoStorageKey(userId));
+    const raw = localStorage.getItem(getAccountsStorageKey(userId));
     if (raw) {
       const parsed = JSON.parse(raw) as Account[];
       return parsed.map((acc) => ({
@@ -126,72 +96,31 @@ function loadDemoAccounts(userId: string): Account[] {
       }));
     }
   } catch (err) {
-    console.error('Failed to load demo accounts from localStorage:', err);
+    console.error('Failed to load accounts from localStorage:', err);
   }
   return [];
 }
 
-function saveDemoAccounts(userId: string, accounts: Account[]): void {
+function saveLocalAccounts(userId: string, accounts: Account[]): void {
   try {
-    localStorage.setItem(getDemoStorageKey(userId), JSON.stringify(accounts));
+    localStorage.setItem(getAccountsStorageKey(userId), JSON.stringify(accounts));
   } catch (err) {
-    console.error('Failed to save demo accounts to localStorage:', err);
+    console.error('Failed to save accounts to localStorage:', err);
   }
 }
 
-/**
- * Fetch all accounts for a specific user (optionally scoped to a JournalBook).
- * Never silently falls back to local demo data when Firebase reads fail.
- */
-export async function getAccounts(userId: string, isDemo = false, bookId?: string): Promise<Account[]> {
-  if (isDemo || isLocalOnlyMode() || !isFirebaseConfigured || !db) {
-    const all = loadDemoAccounts(userId);
-    const scoped = bookId
-      ? all.filter((a) => (a.bookId || DEFAULT_BOOK_ID) === bookId)
-      : all;
-    return scoped.sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }));
-  }
-
-  const path = `users/${userId}/accounts`;
-  try {
-    const accountsRef = collection(db, 'users', userId, 'accounts');
-    const snapshot = await getDocs(accountsRef);
-    const accounts: Account[] = [];
-    snapshot.forEach((docSnap) => {
-      const data = docSnap.data();
-      accounts.push({
-        id: docSnap.id,
-        bookId: data.bookId || DEFAULT_BOOK_ID,
-        entityId: data.entityId || undefined,
-        code: data.code,
-        name: data.name,
-        type: data.type,
-        subtype: data.subtype || inferAccountSubtype(data.code, data.name, data.type),
-        normalBalance: data.normalBalance,
-        parentAccountId: data.parentAccountId || null,
-        status: data.status,
-        currentBalance: typeof data.currentBalance === 'number' ? fromCents(toCents(data.currentBalance)) : 0,
-        description: data.description || '',
-        createdAt: toIsoString(data.createdAt),
-        updatedAt: toIsoString(data.updatedAt),
-      });
-    });
-    const scoped = bookId
-      ? accounts.filter((a) => (a.bookId || DEFAULT_BOOK_ID) === bookId)
-      : accounts;
-    return scoped.sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }));
-  } catch (err) {
-    handleFirestoreError(err, OperationType.LIST, path);
-  }
+export async function getAccounts(userId: string, _isDemo = false, bookId?: string): Promise<Account[]> {
+  const all = loadLocalAccounts(userId);
+  const scoped = bookId
+    ? all.filter((a) => (a.bookId || DEFAULT_BOOK_ID) === bookId)
+    : all;
+  return scoped.sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }));
 }
 
-/**
- * Create a new account
- */
 export async function createAccount(
   userId: string,
   accountData: Omit<Account, 'id' | 'currentBalance' | 'createdAt' | 'updatedAt'>,
-  isDemo = false
+  _isDemo = false
 ): Promise<Account> {
   const newId = `acc_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
   const resolvedSubtype =
@@ -208,144 +137,65 @@ export async function createAccount(
     updatedAt: new Date().toISOString(),
   };
 
-  if (isDemo || isLocalOnlyMode() || !isFirebaseConfigured || !db) {
-    const current = loadDemoAccounts(userId);
-    const updated = [...current, newAccount].sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }));
-    saveDemoAccounts(userId, updated);
-    emitSearchDataChanged();
-    return newAccount;
-  }
-
-  const path = `users/${userId}/accounts/${newId}`;
-  try {
-    const docRef = doc(db, 'users', userId, 'accounts', newId);
-    await setDoc(docRef, {
-      bookId: newAccount.bookId,
-      entityId: accountData.entityId || null,
-      code: accountData.code,
-      name: accountData.name,
-      type: accountData.type,
-      subtype: resolvedSubtype,
-      normalBalance: accountData.normalBalance,
-      parentAccountId: accountData.parentAccountId || null,
-      status: accountData.status,
-      currentBalance: 0,
-      description: accountData.description || '',
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
-    emitSearchDataChanged();
-    return newAccount;
-  } catch (err) {
-    handleFirestoreError(err, OperationType.CREATE, path);
-  }
+  const current = loadLocalAccounts(userId);
+  const updated = [...current, newAccount].sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }));
+  saveLocalAccounts(userId, updated);
+  emitSearchDataChanged();
+  return newAccount;
 }
 
-/**
- * Update an existing account
- */
 export async function updateAccount(
   userId: string,
   accountId: string,
   updates: Partial<Omit<Account, 'id' | 'currentBalance' | 'createdAt'>>,
-  isDemo = false
+  _isDemo = false
 ): Promise<void> {
-  if (isDemo || isLocalOnlyMode() || !isFirebaseConfigured || !db) {
-    const current = loadDemoAccounts(userId);
-    const updated = current
-      .map((acc) => {
-        if (acc.id === accountId) {
-          const next = { ...acc, ...updates, updatedAt: new Date().toISOString() };
-          next.subtype = next.subtype || inferAccountSubtype(next.code, next.name, next.type);
-          return next;
-        }
-        return acc;
-      })
-      .sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }));
-    saveDemoAccounts(userId, updated);
-    emitSearchDataChanged();
-    return;
-  }
-
-  const path = `users/${userId}/accounts/${accountId}`;
-  try {
-    const docRef = doc(db, 'users', userId, 'accounts', accountId);
-    const cleanUpdates: Record<string, unknown> = {};
-    for (const [k, v] of Object.entries(updates)) {
-      if (v !== undefined) {
-        cleanUpdates[k] = v;
+  const current = loadLocalAccounts(userId);
+  const updated = current
+    .map((acc) => {
+      if (acc.id === accountId) {
+        const next = { ...acc, ...updates, updatedAt: new Date().toISOString() };
+        next.subtype = next.subtype || inferAccountSubtype(next.code, next.name, next.type);
+        return next;
       }
-    }
-    await updateDoc(docRef, {
-      ...cleanUpdates,
-      updatedAt: serverTimestamp(),
-    });
-    emitSearchDataChanged();
-  } catch (err) {
-    handleFirestoreError(err, OperationType.UPDATE, path);
-  }
+      return acc;
+    })
+    .sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }));
+  saveLocalAccounts(userId, updated);
+  emitSearchDataChanged();
 }
 
-/**
- * Archive an account (preserves transaction history and audit trail)
- */
 export async function archiveAccount(userId: string, accountId: string, isDemo = false): Promise<void> {
   return updateAccount(userId, accountId, { status: 'archived' }, isDemo);
 }
 
-/**
- * Unarchive an account (reactivate)
- */
 export async function unarchiveAccount(userId: string, accountId: string, isDemo = false): Promise<void> {
   return updateAccount(userId, accountId, { status: 'active' }, isDemo);
 }
 
-/**
- * Check if an account has existing transactions.
- * Double-entry rule: Accounts with transactions CANNOT be deleted. They must be archived instead.
- */
 export async function checkAccountTransactions(
   userId: string,
   accountId: string,
-  isDemo = false
+  _isDemo = false
 ): Promise<{ hasTransactions: boolean; transactionCount: number }> {
-  if (isDemo || isLocalOnlyMode() || !isFirebaseConfigured || !db) {
-    try {
-      const raw = localStorage.getItem(`e_accountant_journal_${userId}`);
-      if (raw) {
-        const entries = JSON.parse(raw);
-        let count = 0;
-        for (const entry of entries) {
-          if (entry.lines && entry.lines.some((l: { accountId: string }) => l.accountId === accountId)) {
-            count++;
-          }
-        }
-        return { hasTransactions: count > 0, transactionCount: count };
-      }
-    } catch {
-      // ignore malformed local cache
-    }
-    return { hasTransactions: false, transactionCount: 0 };
-  }
-
-  const path = `users/${userId}/journalEntries`;
   try {
-    const journalRef = collection(db, 'users', userId, 'journalEntries');
-    const q = query(journalRef, where('accountIds', 'array-contains', accountId));
-    const snapshot = await getDocs(q);
-    return {
-      hasTransactions: !snapshot.empty,
-      transactionCount: snapshot.size,
-    };
-  } catch (err) {
-    handleFirestoreError(err, OperationType.LIST, path);
+    const raw = localStorage.getItem(`e_accountant_journal_${userId}`);
+    if (raw) {
+      const entries = JSON.parse(raw);
+      let count = 0;
+      for (const entry of entries) {
+        if (entry.lines && entry.lines.some((l: { accountId: string }) => l.accountId === accountId)) {
+          count++;
+        }
+      }
+      return { hasTransactions: count > 0, transactionCount: count };
+    }
+  } catch {
+    // ignore malformed local cache
   }
+  return { hasTransactions: false, transactionCount: 0 };
 }
 
-/**
- * Attempt to delete an account.
- * Throws an error if the account contains transactions, enforcing accounting compliance.
- */
 export async function deleteAccount(userId: string, accountId: string, isDemo = false): Promise<void> {
   const { hasTransactions, transactionCount } = await checkAccountTransactions(userId, accountId, isDemo);
   if (hasTransactions) {
@@ -354,22 +204,10 @@ export async function deleteAccount(userId: string, accountId: string, isDemo = 
     );
   }
 
-  if (isDemo || isLocalOnlyMode() || !isFirebaseConfigured || !db) {
-    const current = loadDemoAccounts(userId);
-    const updated = current.filter((a) => a.id !== accountId);
-    saveDemoAccounts(userId, updated);
-    emitSearchDataChanged();
-    return;
-  }
-
-  const path = `users/${userId}/accounts/${accountId}`;
-  try {
-    const docRef = doc(db, 'users', userId, 'accounts', accountId);
-    await deleteDoc(docRef);
-    emitSearchDataChanged();
-  } catch (err) {
-    handleFirestoreError(err, OperationType.DELETE, path);
-  }
+  const current = loadLocalAccounts(userId);
+  const updated = current.filter((a) => a.id !== accountId);
+  saveLocalAccounts(userId, updated);
+  emitSearchDataChanged();
 }
 
 async function seedAccountsFromTemplate(
@@ -405,9 +243,6 @@ async function seedAccountsFromTemplate(
   return [...existingAccounts, ...seeded].sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }));
 }
 
-/**
- * Simple Starter Template Seeder: Seeds 13 plain-language business accounts.
- */
 export async function seedSimpleAccounts(
   userId: string,
   isDemo = false,
@@ -417,9 +252,6 @@ export async function seedSimpleAccounts(
   return seedAccountsFromTemplate(SIMPLE_ACCOUNTS_TEMPLATE, userId, isDemo, bookId, entityId);
 }
 
-/**
- * Full Chart Template Seeder: Seeds the full 26-account business chart (advanced).
- */
 export async function seedStandardAccounts(
   userId: string,
   isDemo = false,
@@ -429,10 +261,6 @@ export async function seedStandardAccounts(
   return seedAccountsFromTemplate(STANDARD_ACCOUNTS_TEMPLATE, userId, isDemo, bookId, entityId);
 }
 
-/**
- * Recompute every account's currentBalance strictly from posted (non-voided, non-draft) journal entries
- * using integer-cent precision. Writes ONLY accounts whose cent balance differs from the computed total.
- */
 export async function repairBalances(
   userId: string,
   isDemo = false
@@ -489,36 +317,17 @@ export async function repairBalances(
   const now = new Date().toISOString();
   const changeById = new Map(changes.map((c) => [c.accountId, c]));
 
-  if (isDemo || isLocalOnlyMode() || !isFirebaseConfigured || !db) {
-    const current = loadDemoAccounts(userId);
-    const updated = current.map((acc) => {
-      const change = changeById.get(acc.id);
-      if (!change) return acc;
-      return {
-        ...acc,
-        currentBalance: change.newBalance,
-        updatedAt: now,
-      };
-    });
-    saveDemoAccounts(userId, updated);
-    emitSearchDataChanged();
-    return changes;
-  }
-
-  const path = `users/${userId}/accounts`;
-  try {
-    const batch = writeBatch(db);
-    for (const change of changes) {
-      const accRef = doc(db, 'users', userId, 'accounts', change.accountId);
-      batch.update(accRef, {
-        currentBalance: change.newBalance,
-        updatedAt: serverTimestamp(),
-      });
-    }
-    await batch.commit();
-    emitSearchDataChanged();
-    return changes;
-  } catch (err) {
-    handleFirestoreError(err, OperationType.WRITE, path);
-  }
+  const current = loadLocalAccounts(userId);
+  const updated = current.map((acc) => {
+    const change = changeById.get(acc.id);
+    if (!change) return acc;
+    return {
+      ...acc,
+      currentBalance: change.newBalance,
+      updatedAt: now,
+    };
+  });
+  saveLocalAccounts(userId, updated);
+  emitSearchDataChanged();
+  return changes;
 }

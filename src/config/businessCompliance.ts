@@ -15,18 +15,18 @@ export const BUSINESS_DETAILS = {
 
 export const THIRD_PARTY_SDK_AUDIT = [
   {
-    vendor: 'Firebase Authentication & Cloud Firestore',
-    purpose: 'Authenticates accounts and stores owner-scoped Chart of Accounts, Journal Entries, Books, Receipts, and Settings in the cloud on web.',
-    dataProcessed: 'Account email, display name, and encrypted user-owned bookkeeping documents isolated by Firebase Security Rules.',
-    location: 'Google Cloud / Firebase',
-    dpaStatus: 'TLS encrypted · Owner-scoped access rules',
+    vendor: 'On-Device Local Vault (Browser & Mobile Storage)',
+    purpose: 'Stores user-scoped profiles, Chart of Accounts, Journal Entries, Books, Receipts, PIN locks, and preferences directly on your device.',
+    dataProcessed: 'Local profile label/email, hashed credentials/PIN, theme, language, currency, and bookkeeping ledgers.',
+    location: 'End-user browser or mobile device storage',
+    dpaStatus: '100% On-device · Cleared immediately on Account Deletion',
   },
   {
-    vendor: 'On-Device Browser / Mobile Storage',
-    purpose: 'Caches preferences and stores offline/demo mode books and mobile receipt attachments locally when offline or in Demo mode.',
-    dataProcessed: 'Theme, language, currency, fiscal year preference, and local/demo bookkeeping state.',
-    location: 'End-user browser or device storage',
-    dpaStatus: 'Cleared on Demo sign-out or Permanent Deletion',
+    vendor: 'Optional Receipt AI Scanner (Server-Side Proxy)',
+    purpose: 'Extracts merchant, date, line items, and totals only when you explicitly scan/upload a receipt image for AI parsing.',
+    dataProcessed: 'Single receipt image submitted on user tap; not retained by external ad networks.',
+    location: 'HTTPS API proxy route (/api/scan-receipt)',
+    dpaStatus: 'User-initiated only · No key exposed in client',
   },
   {
     vendor: 'Device Camera & File Picker',

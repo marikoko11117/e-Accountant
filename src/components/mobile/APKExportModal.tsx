@@ -15,6 +15,13 @@ import {
   Palette,
 } from 'lucide-react';
 import { Modal } from '../common/Modal';
+import {
+  ANDROID_PACKAGE_ID,
+  getConfiguredApkUrl,
+  isAndroidAssetHost,
+  resolveMobileApiUrl,
+  triggerNativeOrBrowserDownload,
+} from '../../config/mobileMode';
 
 interface MobileBuildStatus {
   appName: string;
@@ -42,7 +49,7 @@ export const APKExportPanelContent: React.FC<APKExportPanelContentProps> = ({
 }) => {
   const [status, setStatus] = useState<MobileBuildStatus | null>(null);
   const [appName, setAppName] = useState('e-Accountant');
-  const [packageId, setPackageId] = useState('com.eaccountant.app');
+  const [packageId, setPackageId] = useState(ANDROID_PACKAGE_ID);
   const [downloadingApk, setDownloadingApk] = useState(false);
   const [downloadingZip, setDownloadingZip] = useState(false);
   const [downloadingWww, setDownloadingWww] = useState(false);
@@ -53,9 +60,15 @@ export const APKExportPanelContent: React.FC<APKExportPanelContentProps> = ({
   } | null>(null);
   const [copiedCmd, setCopiedCmd] = useState(false);
 
+  const configuredApkUrl = getConfiguredApkUrl();
+  const inAndroidShell = isAndroidAssetHost();
+
   useEffect(() => {
     let active = true;
-    fetch('/api/mobile/status')
+    const statusUrl = resolveMobileApiUrl('/api/mobile/status');
+    if (!statusUrl) return undefined;
+
+    fetch(statusUrl)
       .then((res) => (res.ok ? res.json() : null))
       .then((data: MobileBuildStatus | null) => {
         if (!active || !data) return;
@@ -69,29 +82,78 @@ export const APKExportPanelContent: React.FC<APKExportPanelContentProps> = ({
     };
   }, []);
 
-  const handleDownloadCompiledApk = async () => {
+  const triggerApiDownload = (
+    path: string,
+    fileName: string,
+    successText: string,
+    setBusy: (busy: boolean) => void
+  ) => {
     setExportNotice(null);
-    setDownloadingApk(true);
+    const downloadUrl = resolveMobileApiUrl(path);
+    if (!downloadUrl) {
+      setExportNotice({
+        tone: 'error',
+        text: 'Running in offline device mode without a remote download host configured. Set VITE_APK_URL or VITE_API_BASE_URL when building, or download from your web server URL.',
+      });
+      return;
+    }
+
+    setBusy(true);
     try {
-      const response = await fetch('/api/mobile/export-apk');
-      if (!response.ok) {
-        throw new Error('Compiled APK binary is not available.');
-      }
-      const blob = await response.blob();
-      const url = URL.createObjectURL(blob);
-      const fileName = 'e-accountant-mobile-only.apk';
-
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = fileName;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1500);
-
+      triggerNativeOrBrowserDownload(downloadUrl, fileName);
       setExportNotice({
         tone: 'success',
-        text: `Downloaded installable ${fileName} (${(blob.size / (1024 * 1024)).toFixed(2)} MB) built with Android SDK 36, Gradle 8.11.1, and AGP 8.10.1 — ready to sideload onto Android.`,
+        text: successText,
+      });
+    } catch (err) {
+      setExportNotice({
+        tone: 'error',
+        text: err instanceof Error ? err.message : 'Download could not be started.',
+      });
+    } finally {
+      setTimeout(() => setBusy(false), 600);
+    }
+  };
+
+  const handleDownloadCompiledApk = async () => {
+    setExportNotice(null);
+    if (configuredApkUrl) {
+      setDownloadingApk(true);
+      try {
+        triggerNativeOrBrowserDownload(configuredApkUrl, 'e-accountant-mobile-only.apk');
+        setExportNotice({
+          tone: 'success',
+          text: 'Started Android APK download. Open the downloaded .apk file on your phone to install.',
+        });
+      } finally {
+        setTimeout(() => setDownloadingApk(false), 600);
+      }
+      return;
+    }
+
+    const downloadUrl = resolveMobileApiUrl('/api/mobile/export-apk');
+    if (!downloadUrl) {
+      setExportNotice({
+        tone: 'error',
+        text: 'Running in offline device mode without VITE_APK_URL or VITE_API_BASE_URL configured.',
+      });
+      return;
+    }
+
+    setDownloadingApk(true);
+    try {
+      if (!inAndroidShell && status?.apkReady !== true) {
+        const probe = await fetch(downloadUrl, { method: 'HEAD' }).catch(() => null);
+        if (probe && !probe.ok) {
+          throw new Error(
+            'Compiled APK binary is not hosted on this server yet. Use the Project + Gradle Wrapper (.zip) below or set VITE_APK_URL.'
+          );
+        }
+      }
+      triggerNativeOrBrowserDownload(downloadUrl, 'e-accountant-mobile-only.apk');
+      setExportNotice({
+        tone: 'success',
+        text: 'Started download for e-accountant-mobile-only.apk — open the file on Android to install.',
       });
     } catch (err) {
       setExportNotice({
@@ -99,124 +161,51 @@ export const APKExportPanelContent: React.FC<APKExportPanelContentProps> = ({
         text: err instanceof Error ? err.message : 'APK download failed.',
       });
     } finally {
-      setDownloadingApk(false);
+      setTimeout(() => setDownloadingApk(false), 600);
     }
   };
 
-  const handleDownloadApkKit = async () => {
-    setExportNotice(null);
-    setDownloadingZip(true);
-    try {
-      const params = new URLSearchParams({
-        appName: appName.trim() || 'e-Accountant',
-        packageId: packageId.trim() || 'com.eaccountant.app',
-      });
-      const response = await fetch(`/api/mobile/export-android-apk-kit?${params.toString()}`);
-      if (!response.ok) {
-        throw new Error('Could not package Mobile-Only Android APK bundle.');
-      }
-      const blob = await response.blob();
-      const url = URL.createObjectURL(blob);
-      const slug =
-        (appName.trim() || 'e-accountant').toLowerCase().replace(/[^a-z0-9]+/g, '-') ||
-        'e-accountant';
-      const fileName = `${slug}-mobile-only-apk-kit.zip`;
-
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = fileName;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1500);
-
-      setExportNotice({
-        tone: 'success',
-        text: `Downloaded ${fileName} (${Math.max(1, Math.round(blob.size / 1024))} KB) including the Gradle 8.11.1 Wrapper (./gradlew), SDK 36 Play-compliant setup, and release .aab workflow.`,
-      });
-    } catch (err) {
-      setExportNotice({
-        tone: 'error',
-        text: err instanceof Error ? err.message : 'APK kit export failed.',
-      });
-    } finally {
-      setDownloadingZip(false);
-    }
+  const handleDownloadApkKit = () => {
+    const params = new URLSearchParams({
+      appName: appName.trim() || 'e-Accountant',
+      packageId: packageId.trim() || ANDROID_PACKAGE_ID,
+    });
+    const slug =
+      (appName.trim() || 'e-accountant').toLowerCase().replace(/[^a-z0-9]+/g, '-') ||
+      'e-accountant';
+    const fileName = `${slug}-mobile-only-apk-kit.zip`;
+    triggerApiDownload(
+      `/api/mobile/export-android-apk-kit?${params.toString()}`,
+      fileName,
+      `Started download for ${fileName} (Gradle 8.11.1 Wrapper ./gradlew, SDK 36 Play-compliant setup, and release .aab workflow).`,
+      setDownloadingZip
+    );
   };
 
-  const handleDownloadWwwOnly = async () => {
-    setExportNotice(null);
-    setDownloadingWww(true);
-    try {
-      const params = new URLSearchParams({
-        appName: appName.trim() || 'e-Accountant',
-        packageId: packageId.trim() || 'com.eaccountant.app',
-      });
-      const response = await fetch(`/api/mobile/export-mobile-only-www?${params.toString()}`);
-      if (!response.ok) {
-        throw new Error('Could not package standalone mobile-only www bundle.');
-      }
-      const blob = await response.blob();
-      const url = URL.createObjectURL(blob);
-      const slug =
-        (appName.trim() || 'e-accountant').toLowerCase().replace(/[^a-z0-9]+/g, '-') ||
-        'e-accountant';
-      const fileName = `${slug}-mobile-only-www.zip`;
-
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = fileName;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1500);
-
-      setExportNotice({
-        tone: 'success',
-        text: `Downloaded ${fileName} (${Math.max(1, Math.round(blob.size / 1024))} KB) — drop www/ into Capacitor, Cordova, or any APK packager.`,
-      });
-    } catch (err) {
-      setExportNotice({
-        tone: 'error',
-        text: err instanceof Error ? err.message : 'Unable to download mobile-only www bundle.',
-      });
-    } finally {
-      setDownloadingWww(false);
-    }
+  const handleDownloadWwwOnly = () => {
+    const params = new URLSearchParams({
+      appName: appName.trim() || 'e-Accountant',
+      packageId: packageId.trim() || ANDROID_PACKAGE_ID,
+    });
+    const slug =
+      (appName.trim() || 'e-accountant').toLowerCase().replace(/[^a-z0-9]+/g, '-') ||
+      'e-accountant';
+    const fileName = `${slug}-mobile-only-www.zip`;
+    triggerApiDownload(
+      `/api/mobile/export-mobile-only-www?${params.toString()}`,
+      fileName,
+      `Started download for ${fileName} — drop www/ into Capacitor, Cordova, or any APK packager.`,
+      setDownloadingWww
+    );
   };
 
-  const handleDownloadUiUxZip = async () => {
-    setExportNotice(null);
-    setDownloadingUiZip(true);
-    try {
-      const response = await fetch('/api/mobile/export-ui-ux-zip');
-      if (!response.ok) {
-        throw new Error('Could not download UI/UX design source ZIP.');
-      }
-      const blob = await response.blob();
-      const url = URL.createObjectURL(blob);
-      const fileName = 'e-accountant-ui-ux-design.zip';
-
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = fileName;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1500);
-
-      setExportNotice({
-        tone: 'success',
-        text: `Downloaded ${fileName} (${Math.max(1, Math.round(blob.size / 1024))} KB) — complete Neomorphic CSS tokens, Tailwind config, layouts, components, pages, and SVG/PNG assets.`,
-      });
-    } catch (err) {
-      setExportNotice({
-        tone: 'error',
-        text: err instanceof Error ? err.message : 'Unable to download UI/UX design ZIP.',
-      });
-    } finally {
-      setDownloadingUiZip(false);
-    }
+  const handleDownloadUiUxZip = () => {
+    triggerApiDownload(
+      '/api/mobile/export-ui-ux-zip',
+      'e-accountant-ui-ux-design.zip',
+      'Started download for e-accountant-ui-ux-design.zip — complete Neomorphic CSS tokens, Tailwind config, layouts, components, pages, and assets.',
+      setDownloadingUiZip
+    );
   };
 
   const gradleCommand = 'cd android && ./gradlew assembleDebug';
@@ -286,7 +275,7 @@ export const APKExportPanelContent: React.FC<APKExportPanelContentProps> = ({
 
       {/* Primary Installable APK Download */}
       <div className="space-y-2.5">
-        {status?.apkReady !== false && (
+        {(configuredApkUrl || status?.apkReady) && (
           <button
             type="button"
             onClick={() => void handleDownloadCompiledApk()}
@@ -300,8 +289,10 @@ export const APKExportPanelContent: React.FC<APKExportPanelContentProps> = ({
             )}
             <span>
               {downloadingApk
-                ? 'Downloading Compiled Android APK…'
-                : `Download Installable Android APK (${apkMbLabel})`}
+                ? 'Starting Android APK Download…'
+                : status?.apkReady && status.apkSizeBytes > 0
+                  ? `Download Installable Android APK (${apkMbLabel})`
+                  : 'Download Installable Android APK'}
             </span>
           </button>
         )}

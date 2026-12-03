@@ -140,25 +140,25 @@ export const LegalModal: React.FC<LegalModalProps> = ({ isOpen, onClose, initial
                 )}
               </div>
               <p>
-                <strong>{displayName}</strong> stores your double-entry bookkeeping records—including Chart of Accounts, Journal Entries, receipts, and user preferences—using owner-scoped Firebase Cloud Storage on web (and on-device storage in Demo or offline mobile builds), with zero advertising SDKs and zero sale of personal data.
+                <strong>{displayName}</strong> stores your double-entry bookkeeping records—including Chart of Accounts, Journal Entries, receipts, and user preferences—directly on your device (in browser storage on web and local storage in the standalone Android app), with zero cloud tracking databases, zero advertising SDKs, and zero sale of personal data.
               </p>
 
               <h4 className="font-semibold text-slate-900 dark:text-white">1. Data We Store</h4>
               <ul className="list-disc pl-5 space-y-1.5">
                 <li>
-                  <strong>Account &amp; Authentication:</strong> Email address, display name, and authentication credentials managed via Firebase Authentication (or hashed local profile on offline mobile builds).
+                  <strong>Local Profile &amp; Security:</strong> Account label, email, and SHA-256 hashed password or optional 4-digit PIN lock stored strictly inside your device&apos;s local vault.
                 </li>
                 <li>
-                  <strong>Bookkeeping Ledgers &amp; Receipts:</strong> Business entities, Chart of Accounts, Journal Entries, and receipt attachments you upload or create, isolated strictly to your authenticated user ID.
+                  <strong>Bookkeeping Ledgers &amp; Receipts:</strong> Business entities, Chart of Accounts, Journal Entries, and receipt attachments you upload or create, isolated strictly to your active local profile.
                 </li>
                 <li>
                   <strong>Workspace Preferences:</strong> Base currency, fiscal year start month, date format, language, and theme settings.
                 </li>
               </ul>
 
-              <h4 className="font-semibold text-slate-900 dark:text-white">2. Zero Ad Trackers &amp; Encrypted Transport</h4>
+              <h4 className="font-semibold text-slate-900 dark:text-white">2. Zero Ad Trackers &amp; On-Device Privacy</h4>
               <p>
-                This application does <strong>not</strong> run advertising SDKs or cross-site tracking cookies. All network communication uses HTTPS/TLS encryption.
+                This application does <strong>not</strong> run advertising SDKs or cross-site tracking cookies. Your ledger remains on your device unless you export a backup or explicitly tap the optional receipt scanner.
               </p>
 
               <h4 className="font-semibold text-slate-900 dark:text-white">3. Age Suitability</h4>
@@ -168,7 +168,7 @@ export const LegalModal: React.FC<LegalModalProps> = ({ isOpen, onClose, initial
 
               <h4 className="font-semibold text-slate-900 dark:text-white">4. Export, Access &amp; Permanent Deletion</h4>
               <p>
-                You can export a complete JSON backup or permanently delete your account and all associated cloud and local records anytime in <strong>Settings → Data Rights &amp; Account Deletion</strong>
+                You can export a complete JSON backup or permanently delete your profile and all associated local records anytime in <strong>Settings → Data Rights &amp; Account Deletion</strong>
                 {BUSINESS_DETAILS.dpoEmail ? (
                   <>
                     , or contact{' '}
@@ -191,7 +191,7 @@ export const LegalModal: React.FC<LegalModalProps> = ({ isOpen, onClose, initial
                 <span className="text-xs font-mono text-slate-400">Strictly Functional Storage</span>
               </div>
               <p>
-                {displayName} uses browser storage and IndexedDB strictly to maintain your authenticated session, offline cache, workspace preferences, and Demo sandbox state—never for advertising.
+                {displayName} uses on-device browser storage strictly to maintain your local profile session, double-entry ledger, workspace preferences, and Demo sandbox state—never for advertising.
               </p>
 
               <div className="neo-inset rounded-2xl overflow-x-auto text-xs">
@@ -206,15 +206,15 @@ export const LegalModal: React.FC<LegalModalProps> = ({ isOpen, onClose, initial
                   </thead>
                   <tbody className="divide-y divide-slate-200/60 dark:divide-slate-800">
                     <tr>
-                      <td className="p-3 font-mono">firebaseLocalStorageDb</td>
+                      <td className="p-3 font-mono">e_accountant_local_accounts_v1</td>
                       <td className="p-3">Strictly Necessary</td>
-                      <td className="p-3">Maintains signed-in Firebase Authentication session and offline Firestore cache</td>
-                      <td className="p-3">Until Sign-Out / Deletion</td>
+                      <td className="p-3">Stores on-device profiles with SHA-256 hashed credentials and optional 4-digit PIN lock</td>
+                      <td className="p-3">Until Deleted</td>
                     </tr>
                     <tr>
                       <td className="p-3 font-mono">e_accountant_* (User Scoped)</td>
                       <td className="p-3">Functional</td>
-                      <td className="p-3">Stores currency, fiscal year start month, date format, and optional Demo/local data</td>
+                      <td className="p-3">Stores accounts, journal entries, receipts, currency, fiscal year, and date preferences</td>
                       <td className="p-3">Until Deleted</td>
                     </tr>
                     <tr>
@@ -256,9 +256,9 @@ export const LegalModal: React.FC<LegalModalProps> = ({ isOpen, onClose, initial
                 Every posted entry enforces balanced debits and credits. Posted entry amounts cannot be modified directly—corrections create a linked replacement while voiding the original to preserve an auditable trail.
               </p>
 
-              <h4 className="font-semibold text-slate-900 dark:text-white">3. Demo Mode Isolation</h4>
+              <h4 className="font-semibold text-slate-900 dark:text-white">3. Local Data &amp; Demo Isolation</h4>
               <p>
-                When enabled, Demo mode keeps evaluation data strictly inside local browser storage and does not write to cloud accounts.
+                Your books are stored locally on your device. Use regular JSON backups before clearing browser data or uninstalling. When enabled, Demo mode keeps evaluation data isolated in sandbox storage keys.
               </p>
             </div>
           )}

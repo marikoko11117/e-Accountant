@@ -1,5 +1,3 @@
-import { IS_MOBILE_ONLY } from './mobileMode';
-
 export const USER_STORAGE_PREFIXES = [
   'e_accountant_entities_',
   'e_accountant_books_',
@@ -20,11 +18,11 @@ export const USER_STORAGE_PREFIXES = [
 const BOOT_CLEANED_SESSION_KEY = 'e_accountant_demo_clean_boot_v1';
 
 /**
- * Local-Only Mode applies strictly to offline mobile-only builds (Android APK).
- * Standard web sessions use Firebase Cloud Auth & Firestore unless in Demo Mode.
+ * All live accounts operate with on-device Local Vault storage (web browser & Android APK).
+ * Demo mode operates in isolated demo sandbox keys when VITE_ENABLE_DEMO_MODE is enabled.
  */
 export function isLocalOnlyMode(): boolean {
-  return IS_MOBILE_ONLY;
+  return true;
 }
 
 /**

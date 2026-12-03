@@ -77,7 +77,7 @@ export const translations = {
     'auth.verifyEmailSentNotice': 'Verification email sent. Check your inbox.',
     'auth.verifyEmailActionRefresh': 'Refresh status',
     'auth.verifyEmailDismiss': 'Dismiss',
-    'auth.cloudSyncBadge': 'Cloud synced · Encrypted Firebase Vault',
+    'auth.cloudSyncBadge': 'On-device vault · Encrypted Local Profile',
     'auth.localVaultBadge': 'On-device vault · Offline ready',
     'auth.fullNameLabel': 'Full Name or Business Name',
     'auth.createAccountBtn': 'Create Account',
@@ -141,7 +141,7 @@ export const translations = {
     // Sync status
     'sync.demoDeviceOnly': 'Demo data (this device only)',
     'sync.localDeviceOnly': 'On-device data (this device only)',
-    'sync.cloudSynced': 'Cloud synced',
+    'sync.cloudSynced': 'On-device synced',
 
     // Theme & Language
     'settings.theme': 'Appearance',
@@ -158,9 +158,9 @@ export const translations = {
     'settings.recalculatingBalances': 'Recalculating...',
     'settings.balancesMatched': 'All account balances already match posted journal entries.',
     'settings.balancesRepairedCount': 'Updated account balances:',
-    'settings.firebaseStatus': 'Cloud Sync & Storage',
-    'settings.firebaseConnected': 'Cloud synced with Firebase',
-    'settings.firebaseDemo': 'Demo mode (this browser only)',
+    'settings.storageStatus': 'Local Vault & Storage',
+    'settings.storageLocal': 'On-device Local Vault active',
+    'settings.storageDemo': 'Demo mode (this browser only)',
 
     // Stage 1 Placeholders
     'stage1.welcome': 'Welcome to e-Accountant For You',
@@ -712,7 +712,7 @@ export const translations = {
     'deletion.confirmPhraseHint': 'Type {phrase} below to confirm:',
     'deletion.executeBtn': 'Delete My Account & Data',
     'deletion.deletingBtn': 'Deleting…',
-    'deletion.successCloud': 'Your account and all cloud data have been permanently deleted.',
+    'deletion.successCloud': 'Your profile and all on-device data have been permanently deleted.',
     'deletion.successLocal': 'All local bookkeeping data and your profile have been removed.',
     'compliance.draftNotice': 'Draft — not legal advice. Fill in verified operator details via environment variables before public release.',
 
@@ -825,7 +825,7 @@ export const translations = {
     'auth.verifyEmailSentNotice': '验证邮件已发送，请查收收件箱。',
     'auth.verifyEmailActionRefresh': '刷新验证状态',
     'auth.verifyEmailDismiss': '忽略',
-    'auth.cloudSyncBadge': '云端同步 · Firebase 加密账本',
+    'auth.cloudSyncBadge': '本机加密账本 · 离线可用',
     'auth.localVaultBadge': '本机存储 · 支持离线记账',
     'auth.fullNameLabel': '姓名或企业名称',
     'auth.createAccountBtn': '创建账号',
@@ -889,7 +889,7 @@ export const translations = {
     // Sync status
     'sync.demoDeviceOnly': '演示数据（仅限本机）',
     'sync.localDeviceOnly': '本机数据（仅限本机）',
-    'sync.cloudSynced': '云端已同步',
+    'sync.cloudSynced': '本机已同步',
 
     // Theme & Language
     'settings.theme': '界面外观',
@@ -906,9 +906,9 @@ export const translations = {
     'settings.recalculatingBalances': '正在重新计算...',
     'settings.balancesMatched': '所有科目余额均已与已过账分录完全一致。',
     'settings.balancesRepairedCount': '已修复科目余额：',
-    'settings.firebaseStatus': '云端同步与存储',
-    'settings.firebaseConnected': '已连接 Firebase 云端同步',
-    'settings.firebaseDemo': '演示模式（仅限当前浏览器）',
+    'settings.storageStatus': '本机存储与数据安全',
+    'settings.storageLocal': '已启用本机加密存储',
+    'settings.storageDemo': '演示模式（仅限当前浏览器）',
 
     // Stage 1 Placeholders
     'stage1.welcome': '欢迎使用 e-Accountant 会计小助手',
@@ -1459,7 +1459,7 @@ export const translations = {
     'deletion.confirmPhraseHint': '请在下方输入 {phrase} 以确认：',
     'deletion.executeBtn': '永久删除我的账号与数据',
     'deletion.deletingBtn': '正在删除…',
-    'deletion.successCloud': '您的账号及所有云端账簿数据已永久删除。',
+    'deletion.successCloud': '您的本地资料及所有本机账簿数据已永久删除。',
     'deletion.successLocal': '所有本机账簿数据及本地个人资料已清除。',
     'compliance.draftNotice': '草案声明 — 不构成法律意见。公开发布前请通过环境变量配置经核实的运营主体信息。',
 

@@ -492,6 +492,20 @@ public class MainActivity extends AppCompatActivity {
             }
         });
 
+        webView.setDownloadListener((url, userAgent, contentDisposition, mimetype, contentLength) -> {
+            if (url == null) return;
+            Uri downloadUri = Uri.parse(url);
+            String scheme = downloadUri.getScheme() != null ? downloadUri.getScheme().toLowerCase() : "";
+            if ("https".equals(scheme)) {
+                try {
+                    Intent downloadIntent = new Intent(Intent.ACTION_VIEW, downloadUri);
+                    startActivity(downloadIntent);
+                } catch (Exception ignored) {
+                    // Safe no-op if no download handler exists on device
+                }
+            }
+        });
+
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {

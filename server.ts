@@ -2,6 +2,7 @@ import express from 'express';
 import path from 'path';
 import fs from 'fs';
 import fsp from 'fs/promises';
+import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 import JSZip from 'jszip';
 import { GoogleGenAI, Type } from '@google/genai';
@@ -224,6 +225,38 @@ Instructions:
   // --------------------------------------------------------------------------
   // Mobile PWA & Android APK Project Export APIs
   // --------------------------------------------------------------------------
+  app.use('/api/mobile', (req, res, next) => {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, OPTIONS');
+    res.setHeader(
+      'Access-Control-Expose-Headers',
+      'Content-Disposition, Content-Length, Accept-Ranges, Content-Range'
+    );
+    if (req.method === 'OPTIONS') {
+      return res.status(204).end();
+    }
+    next();
+  });
+
+  let cachedApkMeta: { mtimeMs: number; size: number; sha256: string } | null = null;
+  const getApkFileMetadata = () => {
+    const apkPath = path.resolve(__dirname, 'dist-apk', 'e-accountant-mobile-only.apk');
+    if (!fs.existsSync(apkPath)) {
+      return { apkPath, apkReady: false, apkSizeBytes: 0, apkSha256: '' };
+    }
+    const stat = fs.statSync(apkPath);
+    if (!cachedApkMeta || cachedApkMeta.mtimeMs !== stat.mtimeMs || cachedApkMeta.size !== stat.size) {
+      const hash = crypto.createHash('sha256').update(fs.readFileSync(apkPath)).digest('hex');
+      cachedApkMeta = { mtimeMs: stat.mtimeMs, size: stat.size, sha256: hash };
+    }
+    return {
+      apkPath,
+      apkReady: true,
+      apkSizeBytes: stat.size,
+      apkSha256: cachedApkMeta.sha256,
+    };
+  };
+
   const sanitizePackageId = (raw?: string) => {
     const cleaned = (raw || 'com.eaccountant.app').trim().toLowerCase();
     return /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/.test(cleaned)
@@ -284,12 +317,10 @@ Instructions:
     const distPath = path.resolve(__dirname, 'dist');
     const mobileDistPath = path.resolve(__dirname, 'dist-mobile');
     const publicPath = path.resolve(__dirname, 'public');
-    const apkPath = path.resolve(__dirname, 'dist-apk', 'e-accountant-mobile-only.apk');
     const wrapperPath = path.resolve(__dirname, 'android-template', 'wrapper', 'gradlew');
     const distReady = fs.existsSync(path.join(distPath, 'index.html'));
     const mobileDistReady = fs.existsSync(path.join(mobileDistPath, 'index.html'));
-    const apkReady = fs.existsSync(apkPath);
-    const apkSizeBytes = apkReady ? fs.statSync(apkPath).size : 0;
+    const { apkReady, apkSizeBytes, apkSha256 } = getApkFileMetadata();
     const wrapperReady = fs.existsSync(wrapperPath);
     const iconsReady =
       fs.existsSync(path.join(publicPath, 'pwa-192x192.png')) &&
@@ -307,6 +338,8 @@ Instructions:
       mobileDistReady,
       apkReady,
       apkSizeBytes,
+      apkSha256,
+      apkDownloadUrl: apkReady ? '/api/mobile/export-apk' : '',
       wrapperReady,
       iconsReady,
       manifestReady: fs.existsSync(path.join(publicPath, 'manifest.webmanifest')),
@@ -315,22 +348,29 @@ Instructions:
     });
   });
 
-  app.get('/api/mobile/export-apk', async (_req, res) => {
+  const handleServeApk = (_req: express.Request, res: express.Response) => {
     try {
-      const apkPath = path.resolve(__dirname, 'dist-apk', 'e-accountant-mobile-only.apk');
-      if (!fs.existsSync(apkPath)) {
+      const { apkPath, apkReady } = getApkFileMetadata();
+      if (!apkReady) {
         return res.status(404).json({ error: 'Compiled APK binary is not available on this host yet.' });
       }
-      const stat = fs.statSync(apkPath);
-      res.setHeader('Content-Type', 'application/vnd.android.package-archive');
-      res.setHeader('Content-Disposition', 'attachment; filename="e-accountant-mobile-only.apk"');
-      res.setHeader('Content-Length', String(stat.size));
-      return fs.createReadStream(apkPath).pipe(res);
+      return res.sendFile(apkPath, {
+        headers: {
+          'Content-Type': 'application/vnd.android.package-archive',
+          'Content-Disposition':
+            'attachment; filename="e-accountant-mobile-only.apk"; filename*=UTF-8\'\'e-accountant-mobile-only.apk',
+          'X-Content-Type-Options': 'nosniff',
+          'Cache-Control': 'no-store',
+        },
+      });
     } catch (err) {
       console.error('Failed to stream compiled APK:', err);
       return res.status(500).json({ error: 'Unable to download compiled APK.' });
     }
-  });
+  };
+
+  app.get('/api/mobile/export-apk', handleServeApk);
+  app.get('/download/e-accountant-mobile-only.apk', handleServeApk);
 
   app.get('/api/mobile/twa-manifest.json', (req, res) => {
     const packageId = sanitizePackageId(req.query.packageId as string | undefined);

@@ -1,7 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { isFirebaseConfigured } from '../config/firebase';
-import { isLocalOnlyMode } from '../config/demoMode';
 import { Account } from '../types/account';
 import { AuditStampStatus, JournalEntry } from '../types/journal';
 import {
@@ -24,7 +22,7 @@ import {
 } from '../services/journalService';
 import { SEARCH_DATA_CHANGED_EVENT } from './useSearchIndex';
 
-export type SyncMode = 'demo' | 'local' | 'cloud';
+export type SyncMode = 'demo' | 'local';
 
 export interface BooksDataContextValue {
   accounts: Account[];
@@ -71,11 +69,7 @@ export const BooksDataProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const inFlightRef = useRef<Promise<void> | null>(null);
   const activeScopeRef = useRef<string>('');
 
-  const syncMode: SyncMode = isDemo
-    ? 'demo'
-    : isLocalOnlyMode() || !isFirebaseConfigured
-      ? 'local'
-      : 'cloud';
+  const syncMode: SyncMode = isDemo ? 'demo' : 'local';
 
   const loadData = useCallback(async () => {
     if (!user) {

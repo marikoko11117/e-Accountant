@@ -16,7 +16,6 @@ import {
   UserCheck,
   Eye,
   EyeOff,
-  ArrowLeft,
 } from 'lucide-react';
 import { useAuth, LocalProfileSummary } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -27,18 +26,16 @@ import { NeomorphicPinPad } from '../components/common/NeomorphicPinPad';
 import { LegalModal, PolicyTab } from '../components/compliance/LegalModal';
 import { IS_MOBILE_ONLY } from '../config/mobileMode';
 import { isDemoModeEnabled } from '../config/demoMode';
-import { extractFirebaseAuthCode, formatAuthError } from '../utils/authErrors';
+import { formatAuthError } from '../utils/authErrors';
 
 export const LoginPage: React.FC = () => {
   const {
     user,
     loading,
     isDemo,
-    isLocalOnly,
     localProfiles,
     signIn,
     signInWithPin,
-    sendPasswordReset,
     signInAsDemo,
   } = useAuth();
   const { t, language, setLanguage } = useLanguage();
@@ -54,9 +51,6 @@ export const LoginPage: React.FC = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [forgotMode, setForgotMode] = useState(false);
-  const [resetEmail, setResetEmail] = useState('');
-  const [resetSent, setResetSent] = useState(false);
   const [selectedPinProfile, setSelectedPinProfile] = useState<LocalProfileSummary | null>(() => {
     const firstWithPin = localProfiles.find((p) => p.hasPin);
     return firstWithPin || null;
@@ -92,33 +86,6 @@ export const LoginPage: React.FC = () => {
       navigate(from, { replace: true });
     } catch (err: unknown) {
       setError(formatAuthError(err, t));
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  const handlePasswordReset = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    setResetSent(false);
-    const targetEmail = resetEmail.trim();
-    if (!targetEmail || !targetEmail.includes('@')) {
-      setError(t('auth.errInvalidEmail'));
-      return;
-    }
-
-    try {
-      setIsSubmitting(true);
-      await sendPasswordReset(targetEmail);
-      setResetSent(true);
-    } catch (err: unknown) {
-      const code = extractFirebaseAuthCode(err);
-      // Never disclose whether an email address is registered
-      if (code === 'auth/user-not-found') {
-        setResetSent(true);
-      } else {
-        setError(formatAuthError(err, t));
-      }
     } finally {
       setIsSubmitting(false);
     }
@@ -215,11 +182,11 @@ export const LoginPage: React.FC = () => {
         <div className="neo-card rounded-3xl p-6 sm:p-8 space-y-5">
           <div>
             <h2 className="text-lg font-display font-bold text-slate-900 dark:text-white">
-              {forgotMode ? t('auth.forgotPasswordTitle') : t('auth.signInTitle')}
+              {t('auth.signInTitle')}
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 inline-flex items-center gap-1.5">
               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-              <span>{isLocalOnly ? t('auth.localVaultBadge') : t('auth.cloudSyncBadge')}</span>
+              <span>{t('auth.localVaultBadge')}</span>
             </p>
           </div>
 
@@ -245,76 +212,11 @@ export const LoginPage: React.FC = () => {
             </div>
           )}
 
-          {forgotMode ? (
-            <form onSubmit={handlePasswordReset} className="space-y-4">
-              <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                {t('auth.forgotPasswordDesc')}
-              </p>
-
-              {resetSent && (
-                <div className="p-3.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200 text-xs flex items-start gap-2">
-                  <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
-                  <span>{t('auth.resetEmailSent')}</span>
-                </div>
-              )}
-
-              <div>
-                <label
-                  htmlFor="reset-email-input"
-                  className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5"
-                >
-                  {t('auth.email')}
-                </label>
-                <div className="relative">
-                  <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    id="reset-email-input"
-                    type="email"
-                    value={resetEmail}
-                    onChange={(e) => setResetEmail(e.target.value)}
-                    placeholder="you@example.com"
-                    autoComplete="email"
-                    className="w-full neo-inset pl-10 pr-4 py-2.5 text-slate-900 dark:text-white text-sm focus:outline-none"
-                    required
-                  />
-                </div>
-              </div>
-
-              <button
-                type="submit"
-                disabled={isSubmitting}
-                className="w-full min-h-[46px] neo-btn-primary flex items-center justify-center space-x-2 py-2.5 px-4 text-sm font-semibold disabled:opacity-60"
-              >
-                {isSubmitting ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>{t('auth.sendingResetLink')}</span>
-                  </>
-                ) : (
-                  <span>{t('auth.sendResetLink')}</span>
-                )}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setForgotMode(false);
-                  setError(null);
-                  setResetSent(false);
-                }}
-                className="w-full min-h-[40px] neo-btn flex items-center justify-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300"
-              >
-                <ArrowLeft className="w-3.5 h-3.5" />
-                <span>{t('auth.backToSignIn')}</span>
-              </button>
-            </form>
-          ) : (
-            <>
-              {/* Saved On-Device Local Profiles (Mobile-only mode) */}
-              {isLocalOnly && localProfiles.length > 0 && (
-                <div className="space-y-2.5">
-                  <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                    <span>Saved Profiles on This Device</span>
+          {/* Saved On-Device Local Profiles */}
+          {localProfiles.length > 0 && (
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                <span>Saved Profiles on This Device</span>
                     {selectedPinProfile && (
                       <button
                         type="button"
@@ -374,8 +276,8 @@ export const LoginPage: React.FC = () => {
                 </div>
               )}
 
-              {/* Quick 4-Digit PIN Keypad for selected PIN-enabled profile */}
-              {isLocalOnly && selectedPinProfile ? (
+          {/* Quick 4-Digit PIN Keypad for selected PIN-enabled profile */}
+          {selectedPinProfile ? (
                 <div className="p-5 rounded-[2rem] neo-inset">
                   <NeomorphicPinPad
                     compact
@@ -427,20 +329,6 @@ export const LoginPage: React.FC = () => {
                       >
                         {t('auth.password')}
                       </label>
-                      {!isLocalOnly && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setForgotMode(true);
-                            setResetEmail(email);
-                            setError(null);
-                            setResetSent(false);
-                          }}
-                          className="text-xs font-semibold text-brand-600 dark:text-brand-400 hover:underline"
-                        >
-                          {t('auth.forgotPassword')}
-                        </button>
-                      )}
                     </div>
                     <div className="relative">
                       <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -484,8 +372,6 @@ export const LoginPage: React.FC = () => {
                   </button>
                 </form>
               )}
-            </>
-          )}
 
           {/* Demo Mode Button (shown ONLY when VITE_ENABLE_DEMO_MODE === 'true') */}
           {demoAllowed && (

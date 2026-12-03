@@ -27,7 +27,7 @@ import {
 import { useMobilePreview } from '../../context/MobilePreviewContext';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
-import { offlinePersistenceEnabled, FIREBASE_RUNTIME_SUMMARY } from '../../config/firebase';
+import { ANDROID_PACKAGE_ID } from '../../config/mobileMode';
 import { LegalModal, PolicyTab } from '../compliance/LegalModal';
 import { APKExportPanelContent, APKExportModal } from './APKExportModal';
 import { getSavedMobilePin } from './MobilePinLockOverlay';
@@ -549,7 +549,7 @@ export const MobileShowcaseFrame: React.FC<{ onExitToPath?: (path: string) => vo
                   </div>
                   <div className="flex justify-between">
                     <span className="font-sans">On-Device Vault</span>
-                    <span>{offlinePersistenceEnabled ? 'Local Storage Active' : 'Local Only (Unsynced)'}</span>
+                    <span>Local Storage Active</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="font-sans">Auth Session Store</span>
@@ -604,7 +604,7 @@ export const MobileShowcaseFrame: React.FC<{ onExitToPath?: (path: string) => vo
               <div className="neo-inset p-3.5 space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-semibold text-slate-900 dark:text-white">
-                    Open on Your Phone ({FIREBASE_RUNTIME_SUMMARY.androidPackageId})
+                    Open on Your Phone ({ANDROID_PACKAGE_ID})
                   </span>
                   <button
                     type="button"

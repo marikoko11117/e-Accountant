@@ -1,14 +1,3 @@
-import {
-  collection,
-  doc,
-  getDocs,
-  setDoc,
-  updateDoc,
-  deleteDoc,
-  serverTimestamp,
-} from 'firebase/firestore';
-import { db, isFirebaseConfigured, handleFirestoreError, OperationType } from '../config/firebase';
-import { isLocalOnlyMode } from '../config/demoMode';
 import { BookReceipt, ReceiptStatus } from '../types/receipt';
 import { DEFAULT_BOOK_ID } from './bookService';
 import { todayLocalISO } from '../utils/dates';
@@ -39,18 +28,6 @@ function saveLocalReceipts(userId: string, receipts: BookReceipt[]): void {
   } catch (err) {
     console.error('Failed saving local receipts:', err);
   }
-}
-
-function toIsoString(val: unknown): string {
-  if (!val) return '';
-  if (typeof val === 'string') return val;
-  if (val instanceof Date) return val.toISOString();
-  if (typeof val === 'object') {
-    const maybeTs = val as { toDate?: () => Date; seconds?: number };
-    if (typeof maybeTs.toDate === 'function') return maybeTs.toDate().toISOString();
-    if (typeof maybeTs.seconds === 'number') return new Date(maybeTs.seconds * 1000).toISOString();
-  }
-  return String(val);
 }
 
 function buildPdfPlaceholderPreview(fileName: string, byteSize: number): string {
@@ -164,48 +141,14 @@ export async function prepareReceiptFile(file: File): Promise<{
 
 export async function getReceipts(
   userId: string,
-  isDemo = false,
+  _isDemo = false,
   bookId?: string
 ): Promise<BookReceipt[]> {
-  if (isDemo || isLocalOnlyMode() || !isFirebaseConfigured || !db) {
-    const all = loadLocalReceipts(userId);
-    const filtered = bookId
-      ? all.filter((r) => (r.bookId || DEFAULT_BOOK_ID) === bookId)
-      : all;
-    return filtered.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
-  }
-
-  const path = `users/${userId}/receipts`;
-  try {
-    const snap = await getDocs(collection(db, 'users', userId, 'receipts'));
-    const list: BookReceipt[] = [];
-    snap.forEach((docSnap) => {
-      const data = docSnap.data();
-      list.push({
-        id: docSnap.id,
-        bookId: data.bookId || DEFAULT_BOOK_ID,
-        entityId: data.entityId || undefined,
-        fileName: data.fileName || 'Receipt',
-        mimeType: data.mimeType || 'image/jpeg',
-        previewDataUrl: data.previewDataUrl || '',
-        merchant: data.merchant || data.fileName || 'Uploaded Receipt',
-        description: data.description || '',
-        receiptDate: data.receiptDate || '',
-        amount: typeof data.amount === 'number' ? data.amount : 0,
-        status: (data.status as ReceiptStatus) || 'unmatched',
-        linkedEntryId: data.linkedEntryId || null,
-        createdAt: toIsoString(data.createdAt),
-        updatedAt: toIsoString(data.updatedAt),
-      });
-    });
-    const scoped = bookId
-      ? list.filter((r) => (r.bookId || DEFAULT_BOOK_ID) === bookId)
-      : list;
-    return scoped.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
-  } catch (err) {
-    handleFirestoreError(err, OperationType.LIST, path);
-    return [];
-  }
+  const all = loadLocalReceipts(userId);
+  const filtered = bookId
+    ? all.filter((r) => (r.bookId || DEFAULT_BOOK_ID) === bookId)
+    : all;
+  return filtered.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
 }
 
 export async function createReceipt(
@@ -223,7 +166,7 @@ export async function createReceipt(
     status?: ReceiptStatus;
     linkedEntryId?: string | null;
   },
-  isDemo = false
+  _isDemo = false
 ): Promise<BookReceipt> {
   const now = new Date().toISOString();
   const id = `rcpt_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
@@ -244,91 +187,33 @@ export async function createReceipt(
     updatedAt: now,
   };
 
-  if (isDemo || isLocalOnlyMode() || !isFirebaseConfigured || !db) {
-    const existing = loadLocalReceipts(userId);
-    saveLocalReceipts(userId, [receipt, ...existing]);
-    return receipt;
-  }
-
-  const path = `users/${userId}/receipts/${id}`;
-  try {
-    await setDoc(doc(db, 'users', userId, 'receipts', id), {
-      bookId: receipt.bookId,
-      entityId: receipt.entityId || '',
-      fileName: receipt.fileName,
-      mimeType: receipt.mimeType,
-      previewDataUrl: receipt.previewDataUrl,
-      merchant: receipt.merchant,
-      description: receipt.description,
-      receiptDate: receipt.receiptDate,
-      amount: receipt.amount,
-      status: receipt.status,
-      linkedEntryId: receipt.linkedEntryId,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
-    return receipt;
-  } catch (err) {
-    handleFirestoreError(err, OperationType.CREATE, path);
-    throw err;
-  }
+  const existing = loadLocalReceipts(userId);
+  saveLocalReceipts(userId, [receipt, ...existing]);
+  return receipt;
 }
 
 export async function updateReceipt(
   userId: string,
   receiptId: string,
   patch: Partial<Pick<BookReceipt, 'merchant' | 'description' | 'receiptDate' | 'amount' | 'status' | 'linkedEntryId'>>,
-  isDemo = false
+  _isDemo = false
 ): Promise<void> {
   const now = new Date().toISOString();
-
-  if (isDemo || isLocalOnlyMode() || !isFirebaseConfigured || !db) {
-    const existing = loadLocalReceipts(userId);
-    const updated = existing.map((r) =>
-      r.id === receiptId ? { ...r, ...patch, updatedAt: now } : r
-    );
-    saveLocalReceipts(userId, updated);
-    return;
-  }
-
-  const path = `users/${userId}/receipts/${receiptId}`;
-  try {
-    const cleanPatch: Record<string, unknown> = {
-      updatedAt: serverTimestamp(),
-    };
-    if (patch.merchant !== undefined) cleanPatch.merchant = patch.merchant.slice(0, 160);
-    if (patch.description !== undefined) cleanPatch.description = patch.description.slice(0, 300);
-    if (patch.receiptDate !== undefined) cleanPatch.receiptDate = patch.receiptDate.slice(0, 20);
-    if (patch.amount !== undefined) cleanPatch.amount = Math.max(0, Number(patch.amount) || 0);
-    if (patch.status !== undefined) cleanPatch.status = patch.status;
-    if (patch.linkedEntryId !== undefined) cleanPatch.linkedEntryId = patch.linkedEntryId;
-
-    await updateDoc(doc(db, 'users', userId, 'receipts', receiptId), cleanPatch);
-  } catch (err) {
-    handleFirestoreError(err, OperationType.UPDATE, path);
-    throw err;
-  }
+  const existing = loadLocalReceipts(userId);
+  const updated = existing.map((r) =>
+    r.id === receiptId ? { ...r, ...patch, updatedAt: now } : r
+  );
+  saveLocalReceipts(userId, updated);
 }
 
 export async function deleteReceipt(
   userId: string,
   receiptId: string,
-  isDemo = false
+  _isDemo = false
 ): Promise<void> {
-  if (isDemo || isLocalOnlyMode() || !isFirebaseConfigured || !db) {
-    const existing = loadLocalReceipts(userId);
-    saveLocalReceipts(
-      userId,
-      existing.filter((r) => r.id !== receiptId)
-    );
-    return;
-  }
-
-  const path = `users/${userId}/receipts/${receiptId}`;
-  try {
-    await deleteDoc(doc(db, 'users', userId, 'receipts', receiptId));
-  } catch (err) {
-    handleFirestoreError(err, OperationType.DELETE, path);
-    throw err;
-  }
+  const existing = loadLocalReceipts(userId);
+  saveLocalReceipts(
+    userId,
+    existing.filter((r) => r.id !== receiptId)
+  );
 }

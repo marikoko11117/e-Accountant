@@ -21,11 +21,9 @@ import {
   NavItemConfig,
 } from '../../config/navConfig';
 
-const APKExportModalLazy = !IS_MOBILE_ONLY
-  ? React.lazy(() =>
-      import('../mobile/APKExportModal').then((m) => ({ default: m.APKExportModal }))
-    )
-  : null;
+const APKExportModalLazy = React.lazy(() =>
+  import('../mobile/APKExportModal').then((m) => ({ default: m.APKExportModal }))
+);
 
 interface MobileNavProps {
   isOpen: boolean;
@@ -158,20 +156,20 @@ export const MobileNav: React.FC<MobileNavProps> = ({ isOpen, onClose }) => {
                 </button>
               </div>
 
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  setApkModalOpen(true);
+                }}
+                className="neo-btn w-full min-h-[44px] px-3 py-2 text-xs font-bold inline-flex items-center justify-center gap-2 text-brand-600 dark:text-brand-400"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Export Android APK</span>
+              </button>
+
               {!IS_MOBILE_ONLY && (
                 <>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onClose();
-                      setApkModalOpen(true);
-                    }}
-                    className="neo-btn w-full min-h-[44px] px-3 py-2 text-xs font-bold inline-flex items-center justify-center gap-2 text-brand-600 dark:text-brand-400"
-                  >
-                    <Download className="w-3.5 h-3.5" />
-                    <span>Export Android APK</span>
-                  </button>
-
                   {isEmbeddedMobile ? (
                     <button
                       type="button"
@@ -204,7 +202,7 @@ export const MobileNav: React.FC<MobileNavProps> = ({ isOpen, onClose }) => {
         </div>
       )}
 
-      {!IS_MOBILE_ONLY && APKExportModalLazy && apkModalOpen && (
+      {apkModalOpen && (
         <Suspense fallback={null}>
           <APKExportModalLazy isOpen={apkModalOpen} onClose={() => setApkModalOpen(false)} />
         </Suspense>
