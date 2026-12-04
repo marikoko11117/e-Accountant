@@ -240,7 +240,11 @@ Instructions:
 
   let cachedApkMeta: { mtimeMs: number; size: number; sha256: string } | null = null;
   const getApkFileMetadata = () => {
-    const apkPath = path.resolve(__dirname, 'dist-apk', 'e-accountant-mobile-only.apk');
+    const apkCandidates = [
+      path.resolve(__dirname, 'downloads', 'e-accountant.apk'),
+      path.resolve(__dirname, 'dist-apk', 'e-accountant-mobile-only.apk'),
+    ];
+    const apkPath = apkCandidates.find((p) => fs.existsSync(p)) ?? apkCandidates[0];
     if (!fs.existsSync(apkPath)) {
       return { apkPath, apkReady: false, apkSizeBytes: 0, apkSha256: '' };
     }
@@ -282,12 +286,12 @@ Instructions:
       name: appName,
       launcherName: appName.slice(0, 12),
       display: 'standalone',
-      themeColor: '#5C67E6',
-      navigationColor: '#EDF0F7',
+      themeColor: '#F7931E',
+      navigationColor: '#F4F6FA',
       navigationColorDark: '#121622',
       navigationDividerColor: '#E2E7F2',
       navigationDividerColorDark: '#181F30',
-      backgroundColor: '#EDF0F7',
+      backgroundColor: '#F4F6FA',
       enableNotifications: true,
       startUrl: '/',
       iconUrl: `${webUrl.replace(/\/$/, '')}/pwa-512x512.png`,
@@ -358,7 +362,7 @@ Instructions:
         headers: {
           'Content-Type': 'application/vnd.android.package-archive',
           'Content-Disposition':
-            'attachment; filename="e-accountant-mobile-only.apk"; filename*=UTF-8\'\'e-accountant-mobile-only.apk',
+            'attachment; filename="e-accountant.apk"; filename*=UTF-8\'\'e-accountant.apk',
           'X-Content-Type-Options': 'nosniff',
           'Cache-Control': 'no-store',
         },
@@ -370,6 +374,7 @@ Instructions:
   };
 
   app.get('/api/mobile/export-apk', handleServeApk);
+  app.get('/download/e-accountant.apk', handleServeApk);
   app.get('/download/e-accountant-mobile-only.apk', handleServeApk);
 
   app.get('/api/mobile/twa-manifest.json', (req, res) => {
@@ -414,7 +419,7 @@ Instructions:
               androidScheme: 'https',
             },
             android: {
-              backgroundColor: '#EDF0F7',
+              backgroundColor: '#F4F6FA',
               allowMixedContent: false,
             },
           },
@@ -571,8 +576,24 @@ npm run dev
       Boolean(process.env.K_SERVICE));
 
   if (isProductionRuntime) {
-    app.use(express.static(distPath));
-    app.use((_req, res) => {
+    app.use(
+      express.static(distPath, {
+        index: false,
+        setHeaders: (res, filePath) => {
+          if (filePath.endsWith('index.html') || filePath.endsWith('sw.js')) {
+            res.setHeader('Cache-Control', 'no-cache');
+          } else if (filePath.includes(`${path.sep}assets${path.sep}`)) {
+            res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+          }
+        },
+      })
+    );
+    app.use((req, res) => {
+      // A missing hashed asset must be a real 404, not index.html (which breaks dynamic imports)
+      if (req.path.startsWith('/assets/') || /\.(js|css|map|png|svg|webmanifest)$/.test(req.path)) {
+        return res.status(404).type('text/plain').send('Not found');
+      }
+      res.setHeader('Cache-Control', 'no-cache');
       res.sendFile(path.join(distPath, 'index.html'));
     });
   } else {
