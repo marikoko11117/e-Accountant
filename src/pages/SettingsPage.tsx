@@ -141,7 +141,7 @@ export const SettingsPage: React.FC = () => {
   const [fiscalYearStartMonth, setFiscalYearStartMonth] = useFiscalYearStartMonth();
   const [dateFormat, setDateFormat] = usePreferredDateFormat();
   const [prefSavedNotice, setPrefSavedNotice] = React.useState<'fiscal' | 'date' | null>(null);
-  const { accounts, entries, syncMode, syncStatus, refresh, repairAccountBalances } = useBooksData();
+  const { accounts, entries, syncStatus, refresh, repairAccountBalances } = useBooksData();
   const [repairingBalances, setRepairingBalances] = React.useState(false);
   const [repairResult, setRepairResult] = React.useState<{
     changes: BalanceRepairChange[];

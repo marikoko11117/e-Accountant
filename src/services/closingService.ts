@@ -1,7 +1,6 @@
 import {
   fetchFirestoreCollection,
   saveFirestoreDocument,
-  deleteFirestoreDocument,
 } from './firestoreService';
 export interface PeriodLock {
   id: string;

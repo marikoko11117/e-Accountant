@@ -49,9 +49,7 @@ export const DashboardPage: React.FC = () => {
     entries,
     loading,
     error,
-    syncMode,
     syncStatus,
-    lastSyncedAt,
     refresh,
     seedAccounts,
   } = useBooksData();
