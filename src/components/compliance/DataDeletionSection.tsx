@@ -63,7 +63,6 @@ export const DataDeletionSection: React.FC = () => {
 
     try {
       const uid = user.uid;
-      // Wipe remote Firestore data first while the auth session is still valid
       if (!isDemo) {
         await deleteAllUserFirestoreData(uid);
       }

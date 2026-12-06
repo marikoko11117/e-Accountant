@@ -30,7 +30,6 @@ import {
   BookStage,
   RevisionStatus,
   COARule,
-  CustomPageLayout,
 } from '../types/book';
 import {
   getEntities,
@@ -43,8 +42,6 @@ import {
   getCoaRules,
   saveCoaRule,
   deleteCoaRule,
-  getPageLayouts,
-  savePageLayout,
   getBookDeleteSummary,
   deleteJournalBook,
   BookDeleteSummary,
@@ -151,7 +148,6 @@ const BookWorkspaceInner: React.FC<{ bookId: string }> = ({ bookId }) => {
   const [entries, setEntries] = useState<JournalEntry[]>([]);
   const [receipts, setReceipts] = useState<BookReceipt[]>([]);
   const [coaRules, setCoaRules] = useState<COARule[]>([]);
-  const [savedLayouts, setSavedLayouts] = useState<CustomPageLayout[]>([]);
 
   const isWideDualViewport = useMediaQuery('(min-width: 1280px)');
   const [activeStage, setActiveStage] = useState<BookStage>('journal');
@@ -243,14 +239,12 @@ const BookWorkspaceInner: React.FC<{ bookId: string }> = ({ bookId }) => {
         allBooks,
         fetchedAccounts,
         fetchedEntries,
-        fetchedLayouts,
         fetchedReceipts,
       ] = await Promise.all([
         getEntities(user.uid, isDemo),
         getBooks(user.uid, isDemo),
         getAccounts(user.uid, isDemo, bookId),
         getJournalEntries(user.uid, isDemo, bookId),
-        getPageLayouts(user.uid, bookId, isDemo),
         getReceipts(user.uid, isDemo, bookId),
       ]);
 
@@ -276,7 +270,6 @@ const BookWorkspaceInner: React.FC<{ bookId: string }> = ({ bookId }) => {
       setEntries(fetchedEntries);
       setReceipts(fetchedReceipts);
       setCoaRules(rules);
-      setSavedLayouts(fetchedLayouts);
       setActiveStage(currentBook.currentStage || 'journal');
 
       const nextNo = generateEntryNumber(fetchedEntries);
@@ -1241,8 +1234,7 @@ const BookWorkspaceInner: React.FC<{ bookId: string }> = ({ bookId }) => {
         />
       )}
 
-      
-    </div>
+      </div>
   );
 
   const receiptTrayElement = (

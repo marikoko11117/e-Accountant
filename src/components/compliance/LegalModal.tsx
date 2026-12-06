@@ -36,7 +36,6 @@ function renderLegalBody(raw: string) {
       continue;
     }
 
-    // All-caps heading (e.g. PRIVACY POLICY) or numbered section titles
     if (
       /^[A-Z0-9][A-Z0-9 \-&'/.,]{2,}$/.test(trimmed) ||
       /^\d+\.\s+[A-Z]/.test(trimmed)
@@ -58,7 +57,6 @@ function renderLegalBody(raw: string) {
       continue;
     }
 
-    // Bullet / lettered list item
     if (/^([a-z]\)|-|\*|•)\s+/.test(trimmed) || /^\d+\)\s+/.test(trimmed)) {
       const items: string[] = [];
       while (i < lines.length) {
@@ -68,7 +66,6 @@ function renderLegalBody(raw: string) {
           items.push(t.replace(/^([a-z]\)|-|\*|•|\d+\))\s+/, ''));
           i += 1;
         } else if (items.length && !/^\d+\.\s+[A-Z]/.test(t) && !/^[A-Z0-9][A-Z0-9 \-&'/.,]{2,}$/.test(t)) {
-          // continuation of previous bullet
           items[items.length - 1] += ' ' + t;
           i += 1;
         } else {
@@ -85,7 +82,6 @@ function renderLegalBody(raw: string) {
       continue;
     }
 
-    // Paragraph: gather consecutive non-empty, non-heading lines
     const para: string[] = [trimmed];
     i += 1;
     while (i < lines.length) {
@@ -131,7 +127,6 @@ export const LegalModal: React.FC<LegalModalProps> = ({ isOpen, onClose, initial
       panelClassName="w-full max-w-4xl"
     >
       <div className="relative w-full max-h-[90vh] neo-card flex flex-col overflow-hidden text-slate-800 dark:text-slate-100">
-        {/* Modal Header */}
         <div className="flex items-center justify-between px-4 sm:px-6 py-4 border-b border-slate-200/70 dark:border-slate-800">
           <div className="flex items-center space-x-2.5 min-w-0">
             <Shield className="w-5 h-5 text-brand-600 dark:text-brand-400 shrink-0" />
@@ -152,7 +147,6 @@ export const LegalModal: React.FC<LegalModalProps> = ({ isOpen, onClose, initial
           </button>
         </div>
 
-        {/* Tab navigation */}
         <div className="flex overflow-x-auto border-b border-slate-200/70 dark:border-slate-800 px-4 sm:px-6 pt-2 gap-1.5 text-xs font-semibold shrink-0">
           {tabs.map((tab) => {
             const Icon = tab.icon;
@@ -175,7 +169,6 @@ export const LegalModal: React.FC<LegalModalProps> = ({ isOpen, onClose, initial
           })}
         </div>
 
-        {/* Content body */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-8 space-y-4 text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
           <div className="p-3.5 rounded-2xl neo-inset border border-amber-400/50 dark:border-amber-700/50 bg-amber-50/70 dark:bg-amber-950/30 flex items-start gap-2.5 text-xs text-amber-900 dark:text-amber-200">
             <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
@@ -191,7 +184,6 @@ export const LegalModal: React.FC<LegalModalProps> = ({ isOpen, onClose, initial
           <div className="space-y-3">{renderLegalBody(bodyText)}</div>
         </div>
 
-        {/* Modal Footer */}
         <div className="px-4 sm:px-6 py-3.5 border-t border-slate-200/70 dark:border-slate-800 flex justify-end shrink-0">
           <button type="button" onClick={onClose} className="neo-btn-primary px-5 py-2.5 text-xs font-bold">
             Done

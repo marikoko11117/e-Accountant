@@ -110,7 +110,6 @@ export async function deleteAllUserFirestoreData(userId: string): Promise<void> 
       const colRef = collection(db, 'users', userId, collectionName);
       const snap = await getDocs(colRef);
       if (snap.empty) continue;
-      // Delete in parallel batches of reasonable size
       const docs = snap.docs;
       const batchSize = 40;
       for (let i = 0; i < docs.length; i += batchSize) {
@@ -122,7 +121,6 @@ export async function deleteAllUserFirestoreData(userId: string): Promise<void> 
     }
   }
 
-  // Best-effort: remove a top-level user profile doc if one exists
   try {
     await deleteDoc(doc(db, 'users', userId));
   } catch {
