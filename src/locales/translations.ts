@@ -146,6 +146,8 @@ export const translations = {
     'sync.demoDeviceOnly': 'Demo data (this device only)',
     'sync.localDeviceOnly': 'On-device data (this device only)',
     'sync.cloudSynced': 'Synced to cloud',
+    'sync.offline': 'Offline — changes queue locally',
+    'sync.syncing': 'Syncing…',
 
     // Theme & Language
     'settings.theme': 'Appearance',
@@ -898,6 +900,8 @@ export const translations = {
     'sync.demoDeviceOnly': '演示数据（仅限本机）',
     'sync.localDeviceOnly': '本机数据（仅限本机）',
     'sync.cloudSynced': '已同步到云端',
+    'sync.offline': '离线 — 更改已保存在本机',
+    'sync.syncing': '同步中…',
 
     // Theme & Language
     'settings.theme': '界面外观',

@@ -141,7 +141,7 @@ export const SettingsPage: React.FC = () => {
   const [fiscalYearStartMonth, setFiscalYearStartMonth] = useFiscalYearStartMonth();
   const [dateFormat, setDateFormat] = usePreferredDateFormat();
   const [prefSavedNotice, setPrefSavedNotice] = React.useState<'fiscal' | 'date' | null>(null);
-  const { accounts, entries, syncMode, refresh, repairAccountBalances } = useBooksData();
+  const { accounts, entries, syncMode, syncStatus, refresh, repairAccountBalances } = useBooksData();
   const [repairingBalances, setRepairingBalances] = React.useState(false);
   const [repairResult, setRepairResult] = React.useState<{
     changes: BalanceRepairChange[];
@@ -1036,18 +1036,24 @@ export const SettingsPage: React.FC = () => {
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold">
             <span
               className={
-                syncMode === 'demo'
+                syncStatus === 'demo' || syncStatus === 'offline'
                   ? 'text-amber-700 dark:text-amber-300'
-                  : syncMode === 'cloud'
-                    ? 'text-emerald-700 dark:text-emerald-300'
-                    : 'text-slate-700 dark:text-slate-300'
+                  : syncStatus === 'syncing'
+                    ? 'text-sky-700 dark:text-sky-300'
+                    : syncStatus === 'synced'
+                      ? 'text-emerald-700 dark:text-emerald-300'
+                      : 'text-slate-700 dark:text-slate-300'
               }
             >
-              {syncMode === 'demo'
+              {syncStatus === 'demo'
                 ? t('sync.demoDeviceOnly')
-                : syncMode === 'cloud'
-                  ? t('sync.cloudSynced')
-                  : t('sync.localDeviceOnly')}
+                : syncStatus === 'offline'
+                  ? t('sync.offline')
+                  : syncStatus === 'syncing'
+                    ? t('sync.syncing')
+                    : syncStatus === 'synced'
+                      ? t('sync.cloudSynced')
+                      : t('sync.localDeviceOnly')}
             </span>
             <div className="flex flex-wrap items-center gap-2">
               <button

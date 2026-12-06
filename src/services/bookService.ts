@@ -10,6 +10,11 @@ import {
   CpaReviewComment,
 } from '../types/book';
 import { emitSearchDataChanged } from '../hooks/useSearchIndex';
+import {
+  fetchFirestoreCollection,
+  saveFirestoreDocument,
+  deleteFirestoreDocument,
+} from './firestoreService';
 
 export const DEFAULT_ENTITY_ID = 'entity_demo_studio';
 export const DEFAULT_BOOK_ID = 'book_default_fy2026';
@@ -63,10 +68,43 @@ function saveLocal<T>(key: string, items: T[]): void {
   }
 }
 
+function persistBook(userId: string, book: JournalBook): void {
+  if (book?.id) void saveFirestoreDocument(userId, 'books', book.id, book as unknown as Record<string, unknown>);
+}
+
+function removeBookCloud(userId: string, bookId: string): void {
+  void deleteFirestoreDocument(userId, 'books', bookId);
+}
+
+function persistEntity(userId: string, entity: EntityBook): void {
+  if (entity?.id) void saveFirestoreDocument(userId, 'entities', entity.id, entity as unknown as Record<string, unknown>);
+}
+
+function removeEntityCloud(userId: string, entityId: string): void {
+  void deleteFirestoreDocument(userId, 'entities', entityId);
+}
+
+function persistRule(userId: string, rule: COARule): void {
+  if (rule?.id) void saveFirestoreDocument(userId, 'coaRules', rule.id, rule as unknown as Record<string, unknown>);
+}
+
+function removeRuleCloud(userId: string, ruleId: string): void {
+  void deleteFirestoreDocument(userId, 'coaRules', ruleId);
+}
+
 // ---------- Entities ----------
 
 export async function getEntities(userId: string, _isDemo = false): Promise<EntityBook[]> {
-  return loadLocal(ENTITIES_KEY(userId), createDefaultEntities);
+  const remote = await fetchFirestoreCollection<EntityBook>(userId, 'entities');
+  if (remote && remote.length > 0) {
+    saveLocal(ENTITIES_KEY(userId), remote);
+    return remote;
+  }
+  const local = loadLocal(ENTITIES_KEY(userId), createDefaultEntities);
+  if (remote !== null && local.length > 0) {
+    for (const e of local) persistEntity(userId, e);
+  }
+  return local;
 }
 
 export async function createEntity(
@@ -97,6 +135,7 @@ export async function createEntity(
 
   const existing = loadLocal(ENTITIES_KEY(userId), createDefaultEntities);
   saveLocal(ENTITIES_KEY(userId), [...existing, newEntity]);
+  persistEntity(userId, newEntity);
   emitSearchDataChanged();
   return newEntity;
 }
@@ -104,7 +143,16 @@ export async function createEntity(
 // ---------- Journal Books (Sub-Books) ----------
 
 export async function getBooks(userId: string, _isDemo = false): Promise<JournalBook[]> {
-  return loadLocal(BOOKS_KEY(userId), createDefaultBooks);
+  const remote = await fetchFirestoreCollection<JournalBook>(userId, 'books');
+  if (remote && remote.length > 0) {
+    saveLocal(BOOKS_KEY(userId), remote);
+    return remote;
+  }
+  const local = loadLocal(BOOKS_KEY(userId), createDefaultBooks);
+  if (remote !== null && local.length > 0) {
+    for (const b of local) persistBook(userId, b);
+  }
+  return local;
 }
 
 export async function createJournalBook(
@@ -154,6 +202,7 @@ export async function createJournalBook(
 
   const existing = loadLocal(BOOKS_KEY(userId), createDefaultBooks);
   saveLocal(BOOKS_KEY(userId), [...existing, newBook]);
+  persistBook(userId, newBook);
   emitSearchDataChanged();
   return newBook;
 }
@@ -202,6 +251,7 @@ export async function updateBookStageAndRevision(
     BOOKS_KEY(userId),
     books.map((b) => (b.id === bookId ? updatedBook : b))
   );
+  persistBook(userId, updatedBook);
   emitSearchDataChanged();
   return updatedBook;
 }
@@ -255,6 +305,7 @@ export async function signAndCloseBook(
     BOOKS_KEY(userId),
     books.map((b) => (b.id === bookId ? updatedBook : b))
   );
+  persistBook(userId, updatedBook);
   emitSearchDataChanged();
   return updatedBook;
 }
@@ -287,6 +338,8 @@ export async function addCpaReviewComment(
     BOOKS_KEY(userId),
     books.map((b) => (b.id === bookId ? updatedBook : b))
   );
+  persistBook(userId, updatedBook);
+  emitSearchDataChanged();
   return updatedBook;
 }
 
@@ -325,13 +378,25 @@ export async function approveBookCpaReview(
     BOOKS_KEY(userId),
     books.map((b) => (b.id === bookId ? updatedBook : b))
   );
+  persistBook(userId, updatedBook);
+  emitSearchDataChanged();
   return updatedBook;
 }
 
 // ---------- COA Prediction Rules ----------
 
 export async function getCoaRules(userId: string, entityId?: string, _isDemo = false): Promise<COARule[]> {
-  const all = loadLocal(RULES_KEY(userId), createDefaultCoaRules);
+  const remote = await fetchFirestoreCollection<COARule>(userId, 'coaRules');
+  let all: COARule[];
+  if (remote && remote.length > 0) {
+    saveLocal(RULES_KEY(userId), remote);
+    all = remote;
+  } else {
+    all = loadLocal(RULES_KEY(userId), createDefaultCoaRules);
+    if (remote !== null && all.length > 0) {
+      for (const r of all) persistRule(userId, r);
+    }
+  }
   return entityId ? all.filter((r) => r.entityId === entityId) : all;
 }
 
@@ -352,6 +417,7 @@ export async function saveCoaRule(
 
   const all = loadLocal(RULES_KEY(userId), createDefaultCoaRules);
   saveLocal(RULES_KEY(userId), [newRule, ...all]);
+  persistRule(userId, newRule);
   return newRule;
 }
 
@@ -361,6 +427,7 @@ export async function deleteCoaRule(userId: string, ruleId: string, _isDemo = fa
     RULES_KEY(userId),
     all.filter((r) => r.id !== ruleId)
   );
+  removeRuleCloud(userId, ruleId);
 }
 
 // ---------- Custom Page Layouts for PDF Export Studio ----------
@@ -370,7 +437,19 @@ export async function getPageLayouts(
   bookId?: string,
   _isDemo = false
 ): Promise<CustomPageLayout[]> {
-  const all = loadLocal<CustomPageLayout>(LAYOUTS_KEY(userId), () => []);
+  const remote = await fetchFirestoreCollection<CustomPageLayout>(userId, 'pageLayouts');
+  let all: CustomPageLayout[];
+  if (remote && remote.length > 0) {
+    saveLocal(LAYOUTS_KEY(userId), remote);
+    all = remote;
+  } else {
+    all = loadLocal<CustomPageLayout>(LAYOUTS_KEY(userId), () => []);
+    if (remote !== null && all.length > 0) {
+      for (const l of all) {
+        if (l.id) void saveFirestoreDocument(userId, 'pageLayouts', l.id, l as unknown as Record<string, unknown>);
+      }
+    }
+  }
   return bookId ? all.filter((l) => l.bookId === bookId) : all;
 }
 
@@ -391,6 +470,7 @@ export async function savePageLayout(
   const exists = all.some((l) => l.id === id);
   const updated = exists ? all.map((l) => (l.id === id ? saved : l)) : [saved, ...all];
   saveLocal(LAYOUTS_KEY(userId), updated);
+  void saveFirestoreDocument(userId, 'pageLayouts', id, saved as unknown as Record<string, unknown>);
   return saved;
 }
 
@@ -439,6 +519,7 @@ export async function deleteJournalBook(
     BOOKS_KEY(userId),
     books.filter((b) => b.id !== bookId)
   );
+  removeBookCloud(userId, bookId);
 
   const entries = loadLocal<{ bookId?: string }>(JOURNAL_KEY(userId), () => []);
   saveLocal(
@@ -485,10 +566,12 @@ export async function deleteEntityBook(
     ENTITIES_KEY(userId),
     entities.filter((e) => e.id !== entityId)
   );
+  removeEntityCloud(userId, entityId);
   const rules = loadLocal<COARule>(RULES_KEY(userId), createDefaultCoaRules);
-  saveLocal(
-    RULES_KEY(userId),
-    rules.filter((r) => r.entityId !== entityId)
-  );
+  const remainingRules = rules.filter((r) => r.entityId !== entityId);
+  saveLocal(RULES_KEY(userId), remainingRules);
+  for (const r of rules) {
+    if (r.entityId === entityId && r.id) removeRuleCloud(userId, r.id);
+  }
   emitSearchDataChanged();
 }

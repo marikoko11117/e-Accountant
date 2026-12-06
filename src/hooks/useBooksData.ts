@@ -21,9 +21,12 @@ import {
   voidJournalEntry,
 } from '../services/journalService';
 import { subscribeToCollection } from '../services/firestoreService';
+import { hydratePeriodLocksFromCloud } from '../services/closingService';
 import { SEARCH_DATA_CHANGED_EVENT } from './useSearchIndex';
 
 export type SyncMode = 'demo' | 'local' | 'cloud';
+/** Fine-grained status for the sync indicator UI */
+export type SyncStatus = 'demo' | 'offline' | 'syncing' | 'synced' | 'local';
 
 export interface BooksDataContextValue {
   accounts: Account[];
@@ -32,6 +35,8 @@ export interface BooksDataContextValue {
   loading: boolean;
   error: string | null;
   syncMode: SyncMode;
+  syncStatus: SyncStatus;
+  lastSyncedAt: string | null;
   refresh: () => Promise<void>;
   createEntry: (data: CreateJournalEntryInput) => Promise<JournalEntry>;
   updateEntryMeta: (
@@ -83,12 +88,27 @@ export const BooksDataProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [cloudActive, setCloudActive] = useState(false);
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
+  const [isOnline, setIsOnline] = useState(
+    typeof navigator !== 'undefined' ? navigator.onLine : true
+  );
+  const [syncing, setSyncing] = useState(false);
 
   const inFlightRef = useRef<Promise<void> | null>(null);
   const activeScopeRef = useRef<string>('');
   const applyingRemoteRef = useRef(false);
 
   const syncMode: SyncMode = isDemo ? 'demo' : cloudActive ? 'cloud' : 'local';
+
+  const syncStatus: SyncStatus = isDemo
+    ? 'demo'
+    : !isOnline
+      ? 'offline'
+      : syncing
+        ? 'syncing'
+        : cloudActive
+          ? 'synced'
+          : 'local';
 
   const loadData = useCallback(async () => {
     if (!user) {
@@ -152,12 +172,29 @@ export const BooksDataProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     void loadData();
   }, [user?.uid, isDemo]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Browser online / offline
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const on = () => setIsOnline(true);
+    const off = () => setIsOnline(false);
+    window.addEventListener('online', on);
+    window.addEventListener('offline', off);
+    return () => {
+      window.removeEventListener('online', on);
+      window.removeEventListener('offline', off);
+    };
+  }, []);
+
   // Live Firestore listeners when signed in (non-demo)
   useEffect(() => {
     if (!user || isDemo) {
       setCloudActive(false);
+      setLastSyncedAt(null);
       return;
     }
+
+    // Seed period locks from cloud once per login
+    void hydratePeriodLocksFromCloud(user.uid);
 
     const unsubs: Array<() => void> = [];
     let entriesReady = false;
@@ -181,6 +218,9 @@ export const BooksDataProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       });
       setEntries(next);
       writeLocalJournal(user.uid, next);
+      setCloudActive(true);
+      setLastSyncedAt(new Date().toISOString());
+      setSyncing(false);
       applyingRemoteRef.current = false;
     });
     if (entriesUnsub) unsubs.push(entriesUnsub);
@@ -196,9 +236,47 @@ export const BooksDataProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       );
       setAccounts(next);
       writeLocalAccounts(user.uid, next);
+      setCloudActive(true);
+      setLastSyncedAt(new Date().toISOString());
+      setSyncing(false);
       applyingRemoteRef.current = false;
     });
     if (accountsUnsub) unsubs.push(accountsUnsub);
+
+    const touchSync = () => {
+      setCloudActive(true);
+      setLastSyncedAt(new Date().toISOString());
+      setSyncing(false);
+    };
+
+    const wireLocalCollection = (
+      collectionName: string,
+      storageKey: string,
+      eventName?: string
+    ) => {
+      const unsub = subscribeToCollection<{ id?: string }>(user.uid, collectionName, (payload) => {
+        if (payload.hasPendingWrites) {
+          setSyncing(true);
+          return;
+        }
+        try {
+          localStorage.setItem(storageKey, JSON.stringify(payload.docs));
+        } catch { /* ignore */ }
+        touchSync();
+        if (eventName && typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent(eventName));
+        }
+      });
+      if (unsub) unsubs.push(unsub);
+    };
+
+    wireLocalCollection('books', `e_accountant_books_${user.uid}`, 'e_accountant_books_changed');
+    wireLocalCollection('entities', `e_accountant_entities_${user.uid}`, 'e_accountant_books_changed');
+    wireLocalCollection('receipts', `e_accountant_receipts_${user.uid}`, 'e_accountant_receipts_changed');
+    wireLocalCollection('recurring', `e_accountant_recurring_${user.uid}`, 'e_accountant_recurring_changed');
+    wireLocalCollection('periodLocks', `e_accountant_period_locks_${user.uid}`, 'e_accountant_locks_changed');
+    wireLocalCollection('coaRules', `e_accountant_coa_rules_${user.uid}`);
+    wireLocalCollection('pageLayouts', `e_accountant_page_layouts_${user.uid}`);
 
     // If listeners couldn't attach (e.g. auth race), stay in local mode
     if (unsubs.length === 0) {
@@ -324,6 +402,8 @@ export const BooksDataProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       loading,
       error,
       syncMode,
+      syncStatus,
+      lastSyncedAt,
       refresh: loadData,
       createEntry,
       updateEntryMeta: updateEntryMetaAction,
@@ -340,6 +420,8 @@ export const BooksDataProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       loading,
       error,
       syncMode,
+      syncStatus,
+      lastSyncedAt,
       loadData,
       createEntry,
       updateEntryMetaAction,

@@ -308,6 +308,22 @@ const BookWorkspaceInner: React.FC<{ bookId: string }> = ({ bookId }) => {
   }, [loadWorkspace]);
 
   useEffect(() => {
+    const onBooksChanged = () => {
+      void loadWorkspace();
+    };
+    window.addEventListener('e_accountant_books_changed', onBooksChanged);
+    return () => window.removeEventListener('e_accountant_books_changed', onBooksChanged);
+  }, [loadWorkspace]);
+
+  useEffect(() => {
+    const onReceipts = () => {
+      void loadWorkspace();
+    };
+    window.addEventListener('e_accountant_receipts_changed', onReceipts);
+    return () => window.removeEventListener('e_accountant_receipts_changed', onReceipts);
+  }, [loadWorkspace]);
+
+  useEffect(() => {
     if (searchParams.get('cpaView') === '1') {
       setIsCpaViewMode(true);
       setShowCpaDrawer(true);

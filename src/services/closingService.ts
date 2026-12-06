@@ -1,3 +1,8 @@
+import {
+  fetchFirestoreCollection,
+  saveFirestoreDocument,
+  deleteFirestoreDocument,
+} from './firestoreService';
 export interface PeriodLock {
   id: string;
   periodName: string; // e.g. "2026-01", "2025-Q4"
@@ -24,11 +29,32 @@ export function getPeriodLocks(userId: string): PeriodLock[] {
   return [];
 }
 
-export function savePeriodLocks(userId: string, locks: PeriodLock[]): void {
+/** Pull period locks from Firestore into localStorage (call on login / refresh). */
+export async function hydratePeriodLocksFromCloud(userId: string): Promise<PeriodLock[]> {
+  const remote = await fetchFirestoreCollection<PeriodLock>(userId, 'periodLocks');
+  if (remote && remote.length > 0) {
+    savePeriodLocks(userId, remote, false);
+    return remote;
+  }
+  const local = getPeriodLocks(userId);
+  if (remote !== null && local.length > 0) {
+    for (const lock of local) {
+      if (lock.id) void saveFirestoreDocument(userId, 'periodLocks', lock.id, lock as unknown as Record<string, unknown>);
+    }
+  }
+  return local;
+}
+
+export function savePeriodLocks(userId: string, locks: PeriodLock[], pushCloud = true): void {
   try {
     localStorage.setItem(getPeriodLocksKey(userId), JSON.stringify(locks));
   } catch (err) {
     console.error('Failed to save period locks:', err);
+  }
+  if (pushCloud) {
+    for (const lock of locks) {
+      if (lock.id) void saveFirestoreDocument(userId, 'periodLocks', lock.id, lock as unknown as Record<string, unknown>);
+    }
   }
 }
 

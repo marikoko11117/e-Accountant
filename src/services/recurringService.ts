@@ -8,6 +8,11 @@ import { createJournalEntry } from './journalService';
 import { Account } from '../types/account';
 import { todayLocalISO } from '../utils/dates';
 import { getPreferredCurrency } from '../utils/money';
+import {
+  fetchFirestoreCollection,
+  saveFirestoreDocument,
+  deleteFirestoreDocument,
+} from './firestoreService';
 
 const RECURRING_STORAGE_KEY_PREFIX = 'e_accountant_recurring_';
 
@@ -256,7 +261,18 @@ export async function getRecurringSchedules(
   _accounts: Account[],
   _isDemo = false
 ): Promise<RecurringSchedule[]> {
-  return loadLocalRecurring(userId);
+  const remote = await fetchFirestoreCollection<RecurringSchedule>(userId, 'recurring');
+  if (remote && remote.length > 0) {
+    saveLocalRecurring(userId, remote);
+    return remote;
+  }
+  const local = loadLocalRecurring(userId);
+  if (remote !== null && local.length > 0) {
+    for (const s of local) {
+      if (s.id) void saveFirestoreDocument(userId, 'recurring', s.id, s as unknown as Record<string, unknown>);
+    }
+  }
+  return local;
 }
 
 export async function saveRecurringSchedule(
@@ -277,6 +293,7 @@ export async function saveRecurringSchedule(
     list.unshift(updated);
   }
   saveLocalRecurring(userId, list);
+  void saveFirestoreDocument(userId, 'recurring', updated.id, updated as unknown as Record<string, unknown>);
   return updated;
 }
 
@@ -287,6 +304,7 @@ export async function deleteRecurringSchedule(
 ): Promise<void> {
   const list = loadLocalRecurring(userId).filter((s) => s.id !== scheduleId);
   saveLocalRecurring(userId, list);
+  void deleteFirestoreDocument(userId, 'recurring', scheduleId);
 }
 
 export async function toggleRecurringScheduleActive(
@@ -301,6 +319,7 @@ export async function toggleRecurringScheduleActive(
     item.isActive = isActive;
     item.updatedAt = new Date().toISOString();
     saveLocalRecurring(userId, list);
+    void saveFirestoreDocument(userId, 'recurring', item.id, item as unknown as Record<string, unknown>);
   }
 }
 

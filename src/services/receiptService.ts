@@ -1,6 +1,11 @@
 import { BookReceipt, ReceiptStatus } from '../types/receipt';
 import { DEFAULT_BOOK_ID } from './bookService';
 import { todayLocalISO } from '../utils/dates';
+import {
+  fetchFirestoreCollection,
+  saveFirestoreDocument,
+  deleteFirestoreDocument,
+} from './firestoreService';
 
 const RECEIPTS_STORAGE_PREFIX = 'e_accountant_receipts_';
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024; // 10 MB
@@ -144,7 +149,19 @@ export async function getReceipts(
   _isDemo = false,
   bookId?: string
 ): Promise<BookReceipt[]> {
-  const all = loadLocalReceipts(userId);
+  const remote = await fetchFirestoreCollection<BookReceipt>(userId, 'receipts');
+  let all: BookReceipt[];
+  if (remote && remote.length > 0) {
+    saveLocalReceipts(userId, remote);
+    all = remote;
+  } else {
+    all = loadLocalReceipts(userId);
+    if (remote !== null && all.length > 0) {
+      for (const r of all) {
+        if (r.id) void saveFirestoreDocument(userId, 'receipts', r.id, r as unknown as Record<string, unknown>);
+      }
+    }
+  }
   const filtered = bookId
     ? all.filter((r) => (r.bookId || DEFAULT_BOOK_ID) === bookId)
     : all;
@@ -189,6 +206,7 @@ export async function createReceipt(
 
   const existing = loadLocalReceipts(userId);
   saveLocalReceipts(userId, [receipt, ...existing]);
+  void saveFirestoreDocument(userId, 'receipts', receipt.id, receipt as unknown as Record<string, unknown>);
   return receipt;
 }
 
@@ -200,10 +218,16 @@ export async function updateReceipt(
 ): Promise<void> {
   const now = new Date().toISOString();
   const existing = loadLocalReceipts(userId);
-  const updated = existing.map((r) =>
-    r.id === receiptId ? { ...r, ...patch, updatedAt: now } : r
-  );
+  let target: BookReceipt | null = null;
+  const updated = existing.map((r) => {
+    if (r.id === receiptId) {
+      target = { ...r, ...patch, updatedAt: now };
+      return target;
+    }
+    return r;
+  });
   saveLocalReceipts(userId, updated);
+  if (target) void saveFirestoreDocument(userId, 'receipts', receiptId, target as unknown as Record<string, unknown>);
 }
 
 export async function deleteReceipt(
@@ -216,4 +240,5 @@ export async function deleteReceipt(
     userId,
     existing.filter((r) => r.id !== receiptId)
   );
+  void deleteFirestoreDocument(userId, 'receipts', receiptId);
 }

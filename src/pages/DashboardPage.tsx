@@ -50,6 +50,8 @@ export const DashboardPage: React.FC = () => {
     loading,
     error,
     syncMode,
+    syncStatus,
+    lastSyncedAt,
     refresh,
     seedAccounts,
   } = useBooksData();
@@ -130,20 +132,30 @@ export const DashboardPage: React.FC = () => {
   };
 
   const syncBadge =
-    syncMode === 'demo'
+    syncStatus === 'demo'
       ? {
           text: t('sync.demoDeviceOnly'),
           cls: 'bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/25',
         }
-      : syncMode === 'cloud'
+      : syncStatus === 'offline'
         ? {
-            text: t('sync.cloudSynced'),
-            cls: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/25',
+            text: t('sync.offline'),
+            cls: 'bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/25',
           }
-        : {
-            text: t('sync.localDeviceOnly'),
-            cls: 'bg-slate-500/10 text-slate-700 dark:text-slate-300 border-slate-500/25',
-          };
+        : syncStatus === 'syncing'
+          ? {
+              text: t('sync.syncing'),
+              cls: 'bg-sky-500/10 text-sky-700 dark:text-sky-300 border-sky-500/25',
+            }
+          : syncStatus === 'synced'
+            ? {
+                text: t('sync.cloudSynced'),
+                cls: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/25',
+              }
+            : {
+                text: t('sync.localDeviceOnly'),
+                cls: 'bg-slate-500/10 text-slate-700 dark:text-slate-300 border-slate-500/25',
+              };
 
   return (
     <div className="space-y-6 pb-20 sm:pb-12">

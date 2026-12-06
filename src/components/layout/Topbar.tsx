@@ -10,7 +10,6 @@ import {
   Smartphone,
   Download,
   Settings,
-  HardDrive,
   Home,
 } from 'lucide-react';
 import { useTheme } from '../../context/ThemeContext';
@@ -21,7 +20,7 @@ import { useMobilePreview } from '../../context/MobilePreviewContext';
 import { TranslationKey } from '../../locales/translations';
 import { PhysicsToggle } from '../common/PhysicsToggle';
 import { GlobalSearchBar } from '../common/GlobalSearchBar';
-import { useBooksData } from '../../hooks/useBooksData';
+import { SyncStatusIndicator } from '../common/SyncStatusIndicator';
 import { IS_MOBILE_ONLY } from '../../config/mobileMode';
 
 const PWAInstallButtonLazy = !IS_MOBILE_ONLY
@@ -46,7 +45,6 @@ export const Topbar: React.FC<TopbarProps> = ({
   const { isDark, toggleTheme, setIsAppearanceModalOpen } = useTheme();
   const { t } = useLanguage();
   const { user, signOut } = useAuth();
-  const { syncMode } = useBooksData();
   const { startTour } = useOnboardingTour();
   const { isEmbeddedMobile, enterMobilePreview, exitMobilePreview } = useMobilePreview();
   const location = useLocation();
@@ -111,33 +109,7 @@ export const Topbar: React.FC<TopbarProps> = ({
           <h2 className="text-base sm:text-lg font-display font-bold text-slate-900 dark:text-white tracking-tight truncate">
             {t(getPageTitleKey(location.pathname))}
           </h2>
-          <span
-            className={`${
-              syncMode === 'demo' ? 'inline-flex' : 'hidden md:inline-flex'
-            } items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold whitespace-nowrap ${
-              syncMode === 'demo'
-                ? 'bg-amber-500/15 text-amber-800 dark:text-amber-200 border border-amber-500/40'
-                : syncMode === 'cloud'
-                  ? 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-200 border border-emerald-500/40'
-                  : 'neo-inset text-slate-600 dark:text-slate-300'
-            }`}
-            title={
-              syncMode === 'demo'
-                ? t('sync.demoDeviceOnly')
-                : syncMode === 'cloud'
-                  ? t('sync.cloudSynced')
-                  : t('sync.localDeviceOnly')
-            }
-          >
-            <HardDrive className="w-3.5 h-3.5 shrink-0" />
-            <span>
-              {syncMode === 'demo'
-                ? t('auth.demoActiveBadge')
-                : syncMode === 'cloud'
-                  ? t('sync.cloudSynced')
-                  : t('sync.localDeviceOnly')}
-            </span>
-          </span>
+          <SyncStatusIndicator />
         </div>
 
         {/* Live Global Search Bar for Journal Entries, Accounts, Ledger Records & Books */}

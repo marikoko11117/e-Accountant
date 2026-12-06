@@ -122,6 +122,15 @@ export const BookshelfPage: React.FC = () => {
     loadShelf();
   }, [loadShelf]);
 
+  // Live sync: another device created/updated/deleted a book or entity
+  useEffect(() => {
+    const onBooksChanged = () => {
+      void loadShelf();
+    };
+    window.addEventListener('e_accountant_books_changed', onBooksChanged);
+    return () => window.removeEventListener('e_accountant_books_changed', onBooksChanged);
+  }, [loadShelf]);
+
   const handleOpenCreateModal = useCallback(
     (preselectEntityId?: string) => {
       if (preselectEntityId) {
