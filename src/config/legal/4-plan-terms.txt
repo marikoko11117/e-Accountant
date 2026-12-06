@@ -1,0 +1,25 @@
+DRAFT - not legal advice. Fill in every [BRACKETED] item and have a qualified lawyer review before public release.
+
+PLAN & BILLING TERMS
+Last updated: [DATE]
+
+1. CURRENT PLAN
+e-Accountant is currently free to use. Core double-entry bookkeeping, Trial Balance, Income Statement, Balance Sheet, cloud sync, and CSV, JSON and PDF exports are available without a paid subscription. No payment details are collected by this version of the app.
+
+2. FAIR-USE LIMITS
+Optional AI receipt scanning is subject to rate and daily limits to protect the service. If you reach a limit, try again later. Limits may change.
+
+3. ANDROID APP
+The Android app is [free to download from [STORE / DOWNLOAD LINK]]. App store terms apply to downloads from a store.
+
+4. IF PAID PLANS ARE INTRODUCED
+Before you are charged anything we will show you: the price and currency, what the plan includes, the billing period and renewal terms, how to cancel, and our refund rules. A paid plan only starts when you explicitly choose and confirm it. Existing free features that you already rely on will not be silently turned into paid features without notice.
+
+5. REFUNDS
+Nothing is charged today, so there is nothing to refund. [When paid plans exist, state your refund policy here, for example: refund requests within [14] days of the first charge, handled via [SUPPORT EMAIL]. Check consumer-law requirements for each country you sell in.]
+
+6. TAXES
+Any future prices will state whether taxes are included.
+
+7. CONTACT
+[SUPPORT EMAIL]

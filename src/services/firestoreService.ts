@@ -82,6 +82,54 @@ export async function deleteFirestoreDocument(
   }
 }
 
+/** All known user-scoped subcollections under users/{uid}/. */
+const USER_DATA_COLLECTIONS = [
+  'accounts',
+  'books',
+  'entities',
+  'coaRules',
+  'entries',
+  'receipts',
+  'recurring',
+  'notes',
+  'meta',
+  'preferences',
+  'journal',
+  'journalEntries',
+] as const;
+
+/**
+ * Permanently deletes every document in the user's Firestore data collections.
+ * Does not delete the Firebase Auth account itself (caller may sign the user out after).
+ */
+export async function deleteAllUserFirestoreData(userId: string): Promise<void> {
+  if (!canUseFirestore(userId) || !db) return;
+
+  for (const collectionName of USER_DATA_COLLECTIONS) {
+    try {
+      const colRef = collection(db, 'users', userId, collectionName);
+      const snap = await getDocs(colRef);
+      if (snap.empty) continue;
+      // Delete in parallel batches of reasonable size
+      const docs = snap.docs;
+      const batchSize = 40;
+      for (let i = 0; i < docs.length; i += batchSize) {
+        const slice = docs.slice(i, i + batchSize);
+        await Promise.all(slice.map((d) => deleteDoc(d.ref)));
+      }
+    } catch (err) {
+      console.warn(`Failed to clear Firestore collection ${collectionName}:`, err);
+    }
+  }
+
+  // Best-effort: remove a top-level user profile doc if one exists
+  try {
+    await deleteDoc(doc(db, 'users', userId));
+  } catch {
+    // no top-level doc or permission — ignore
+  }
+}
+
 export type CollectionChangeHandler<T> = (payload: {
   docs: T[];
   added: T[];

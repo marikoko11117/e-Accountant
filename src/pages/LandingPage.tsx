@@ -122,7 +122,7 @@ export const LandingPage: React.FC = () => {
       </a>
 
       {/* 1. Header */}
-      <header className="sticky top-0 z-nav bg-[var(--landing-bg)]/95 border-b border-slate-300/60 dark:border-slate-700/60">
+      <header className="sticky top-0 z-nav bg-[var(--landing-bg)] border-b border-slate-300/60 dark:border-slate-700/60">
         <div className="max-w-[1100px] mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-3">
           <Link
             to="/"

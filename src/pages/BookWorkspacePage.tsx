@@ -4,7 +4,6 @@ import {
   Loader2,
   FileText,
   BookOpen,
-  FileSpreadsheet,
   ListChecks,
   Columns,
   ShieldCheck,
@@ -87,7 +86,6 @@ import { ReceiptTrayPanel } from '../components/book/ReceiptTrayPanel';
 import { BookNotesPanel } from '../components/book/BookNotesPanel';
 import { JournalEntryWorkspace } from '../components/book/DeepDiveJournalMode';
 import { PhysicalJournalBookMode } from '../components/book/PhysicalJournalBookMode';
-import { ExportPageStudio } from '../components/book/ExportPageStudio';
 import { LedgerBookTab } from '../components/book/LedgerBookTab';
 import { TrialBalanceTab } from '../components/book/TrialBalanceTab';
 import { FinancialHealthTab } from '../components/book/FinancialHealthTab';
@@ -105,7 +103,6 @@ type JournalSubView =
   | 'transactions'
   | 'journal-entry'
   | 'physical-book'
-  | 'export-studio'
   | 'split-entry';
 
 const SPLIT_TOOLTIP_SEEN_KEY = 'e_accountant_split_entry_tooltip_seen';
@@ -1244,23 +1241,7 @@ const BookWorkspaceInner: React.FC<{ bookId: string }> = ({ bookId }) => {
         />
       )}
 
-      {journalSubView === 'export-studio' && (
-        <ExportPageStudio
-          entity={entity}
-          book={book}
-          entries={entries}
-          accounts={accounts}
-          receipts={receipts}
-          savedLayouts={savedLayouts}
-          onSaveLayout={async (layoutData) => {
-            if (!user) return;
-            const saved = await savePageLayout(user.uid, layoutData, isDemo);
-            setSavedLayouts([saved]);
-          }}
-          onCreateTransaction={() => setJournalSubView('transactions')}
-          onExportToast={(tone, title, detail) => pushToast(tone, title, detail)}
-        />
-      )}
+      
     </div>
   );
 
@@ -1464,18 +1445,6 @@ const BookWorkspaceInner: React.FC<{ bookId: string }> = ({ bookId }) => {
                   <span>Physical Book</span>
                 </button>
 
-                <button
-                  type="button"
-                  onClick={() => setJournalSubView('export-studio')}
-                  className={`min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
-                    journalSubView === 'export-studio'
-                      ? 'neo-btn-primary text-white'
-                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-                  }`}
-                >
-                  <FileSpreadsheet className="w-3.5 h-3.5" />
-                  <span>Export Studio</span>
-                </button>
               </div>
 
               {/* Separate Advanced Action: Split entry + first-use tooltip */}

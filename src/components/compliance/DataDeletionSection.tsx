@@ -11,6 +11,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { BUSINESS_DETAILS } from '../../config/businessCompliance';
 import { clearAllUserLocalData } from '../../config/demoMode';
+import { deleteAllUserFirestoreData } from '../../services/firestoreService';
 import { downloadWorkspaceBackup } from '../../services/backupService';
 import { formatAuthError } from '../../utils/authErrors';
 
@@ -62,11 +63,17 @@ export const DataDeletionSection: React.FC = () => {
 
     try {
       const uid = user.uid;
+      // Wipe remote Firestore data first while the auth session is still valid
+      if (!isDemo) {
+        await deleteAllUserFirestoreData(uid);
+      }
       clearAllUserLocalData(uid, { includeDemoAndWizard: true });
       if (!isDemo) {
         deleteLocalProfile(uid);
       }
-      finishSuccessAndSignOut(t('deletion.successLocal'));
+      finishSuccessAndSignOut(
+        isDemo ? t('deletion.successLocal') : t('deletion.successCloud')
+      );
     } catch (err: unknown) {
       setErrorMessage(formatAuthError(err, t));
     } finally {

@@ -1,0 +1,16 @@
+DRAFT - not legal advice. Fill in every [BRACKETED] item and have a qualified lawyer review before public release.
+
+OPERATOR DETAILS
+Last updated: [DATE]
+
+Legal entity name:        [LEGAL ENTITY NAME]
+Trading name:             [TRADING NAME, if different]
+Registration / filing ID: [COMPANY OR BUSINESS REGISTRATION NUMBER]
+Operating jurisdiction:   [COUNTRY / STATE / REGISTERED ADDRESS]
+General support:          [SUPPORT EMAIL]
+Privacy contact:          [PRIVACY EMAIL]
+Governing law:            [GOVERNING LAW]
+
+Notes
+- These fields are normally filled from the deployment settings VITE_LEGAL_NAME, VITE_TRADING_NAME, VITE_COMPANY_NUMBER, VITE_OPERATING_JURISDICTION, VITE_SUPPORT_EMAIL, VITE_PRIVACY_EMAIL, VITE_GOVERNING_LAW and VITE_LAST_UPDATED. Use the same values here so the app and these documents never disagree.
+- Only publish details that are true and verified. If you operate as an individual, say so and use a real contact address.
