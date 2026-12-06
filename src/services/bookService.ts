@@ -46,9 +46,9 @@ function createDefaultCoaRules(): COARule[] {
 function loadLocal<T>(key: string, fallbackFactory: () => T[]): T[] {
   try {
     const raw = localStorage.getItem(key);
-    if (raw) {
+    if (raw !== null && raw !== undefined) {
       const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      if (Array.isArray(parsed)) return parsed as T[];
     }
     const seeded = fallbackFactory();
     if (seeded.length > 0) {
@@ -60,6 +60,23 @@ function loadLocal<T>(key: string, fallbackFactory: () => T[]): T[] {
   }
 }
 
+function mergeById<T extends { id?: string }>(remote: T[], local: T[]): T[] {
+  const map = new Map<string, T>();
+  for (const item of local) {
+    if (item?.id) map.set(item.id, item);
+  }
+  for (const item of remote) {
+    if (item?.id) map.set(item.id, item); // remote wins
+  }
+  return Array.from(map.values());
+}
+
+function emitBooksChanged(): void {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('e_accountant_books_changed'));
+  }
+}
+
 function saveLocal<T>(key: string, items: T[]): void {
   try {
     localStorage.setItem(key, JSON.stringify(items));
@@ -68,43 +85,47 @@ function saveLocal<T>(key: string, items: T[]): void {
   }
 }
 
-function persistBook(userId: string, book: JournalBook): void {
-  if (book?.id) void saveFirestoreDocument(userId, 'books', book.id, book as unknown as Record<string, unknown>);
+async function persistBook(userId: string, book: JournalBook): Promise<boolean> {
+  if (!book?.id) return false;
+  return saveFirestoreDocument(userId, 'books', book.id, book as unknown as Record<string, unknown>);
 }
 
-function removeBookCloud(userId: string, bookId: string): void {
-  void deleteFirestoreDocument(userId, 'books', bookId);
+async function removeBookCloud(userId: string, bookId: string): Promise<void> {
+  await deleteFirestoreDocument(userId, 'books', bookId);
 }
 
-function persistEntity(userId: string, entity: EntityBook): void {
-  if (entity?.id) void saveFirestoreDocument(userId, 'entities', entity.id, entity as unknown as Record<string, unknown>);
+async function persistEntity(userId: string, entity: EntityBook): Promise<boolean> {
+  if (!entity?.id) return false;
+  return saveFirestoreDocument(userId, 'entities', entity.id, entity as unknown as Record<string, unknown>);
 }
 
-function removeEntityCloud(userId: string, entityId: string): void {
-  void deleteFirestoreDocument(userId, 'entities', entityId);
+async function removeEntityCloud(userId: string, entityId: string): Promise<void> {
+  await deleteFirestoreDocument(userId, 'entities', entityId);
 }
 
-function persistRule(userId: string, rule: COARule): void {
-  if (rule?.id) void saveFirestoreDocument(userId, 'coaRules', rule.id, rule as unknown as Record<string, unknown>);
+async function persistRule(userId: string, rule: COARule): Promise<boolean> {
+  if (!rule?.id) return false;
+  return saveFirestoreDocument(userId, 'coaRules', rule.id, rule as unknown as Record<string, unknown>);
 }
 
-function removeRuleCloud(userId: string, ruleId: string): void {
-  void deleteFirestoreDocument(userId, 'coaRules', ruleId);
+async function removeRuleCloud(userId: string, ruleId: string): Promise<void> {
+  await deleteFirestoreDocument(userId, 'coaRules', ruleId);
 }
 
 // ---------- Entities ----------
 
 export async function getEntities(userId: string, _isDemo = false): Promise<EntityBook[]> {
   const remote = await fetchFirestoreCollection<EntityBook>(userId, 'entities');
-  if (remote && remote.length > 0) {
-    saveLocal(ENTITIES_KEY(userId), remote);
-    return remote;
-  }
   const local = loadLocal(ENTITIES_KEY(userId), createDefaultEntities);
-  if (remote !== null && local.length > 0) {
-    for (const e of local) persistEntity(userId, e);
+  if (remote === null) return local;
+  const merged = mergeById(remote, local);
+  saveLocal(ENTITIES_KEY(userId), merged);
+  // Upload any local-only entities the cloud does not have yet
+  const remoteIds = new Set(remote.map((e) => e.id).filter(Boolean));
+  for (const e of local) {
+    if (e.id && !remoteIds.has(e.id)) await persistEntity(userId, e);
   }
-  return local;
+  return merged;
 }
 
 export async function createEntity(
@@ -135,8 +156,9 @@ export async function createEntity(
 
   const existing = loadLocal(ENTITIES_KEY(userId), createDefaultEntities);
   saveLocal(ENTITIES_KEY(userId), [...existing, newEntity]);
-  persistEntity(userId, newEntity);
+  await persistEntity(userId, newEntity);
   emitSearchDataChanged();
+  emitBooksChanged();
   return newEntity;
 }
 
@@ -144,15 +166,15 @@ export async function createEntity(
 
 export async function getBooks(userId: string, _isDemo = false): Promise<JournalBook[]> {
   const remote = await fetchFirestoreCollection<JournalBook>(userId, 'books');
-  if (remote && remote.length > 0) {
-    saveLocal(BOOKS_KEY(userId), remote);
-    return remote;
-  }
   const local = loadLocal(BOOKS_KEY(userId), createDefaultBooks);
-  if (remote !== null && local.length > 0) {
-    for (const b of local) persistBook(userId, b);
+  if (remote === null) return local;
+  const merged = mergeById(remote, local);
+  saveLocal(BOOKS_KEY(userId), merged);
+  const remoteIds = new Set(remote.map((b) => b.id).filter(Boolean));
+  for (const b of local) {
+    if (b.id && !remoteIds.has(b.id)) await persistBook(userId, b);
   }
-  return local;
+  return merged;
 }
 
 export async function createJournalBook(
@@ -202,8 +224,12 @@ export async function createJournalBook(
 
   const existing = loadLocal(BOOKS_KEY(userId), createDefaultBooks);
   saveLocal(BOOKS_KEY(userId), [...existing, newBook]);
-  persistBook(userId, newBook);
+  const ok = await persistBook(userId, newBook);
+  if (!ok) {
+    console.warn('Book saved locally but cloud write failed — will retry on next getBooks.');
+  }
   emitSearchDataChanged();
+  emitBooksChanged();
   return newBook;
 }
 
@@ -251,7 +277,8 @@ export async function updateBookStageAndRevision(
     BOOKS_KEY(userId),
     books.map((b) => (b.id === bookId ? updatedBook : b))
   );
-  persistBook(userId, updatedBook);
+  await persistBook(userId, updatedBook);
+  emitBooksChanged();
   emitSearchDataChanged();
   return updatedBook;
 }
@@ -305,7 +332,8 @@ export async function signAndCloseBook(
     BOOKS_KEY(userId),
     books.map((b) => (b.id === bookId ? updatedBook : b))
   );
-  persistBook(userId, updatedBook);
+  await persistBook(userId, updatedBook);
+  emitBooksChanged();
   emitSearchDataChanged();
   return updatedBook;
 }
@@ -338,7 +366,8 @@ export async function addCpaReviewComment(
     BOOKS_KEY(userId),
     books.map((b) => (b.id === bookId ? updatedBook : b))
   );
-  persistBook(userId, updatedBook);
+  await persistBook(userId, updatedBook);
+  emitBooksChanged();
   emitSearchDataChanged();
   return updatedBook;
 }
@@ -378,7 +407,8 @@ export async function approveBookCpaReview(
     BOOKS_KEY(userId),
     books.map((b) => (b.id === bookId ? updatedBook : b))
   );
-  persistBook(userId, updatedBook);
+  await persistBook(userId, updatedBook);
+  emitBooksChanged();
   emitSearchDataChanged();
   return updatedBook;
 }
@@ -519,7 +549,8 @@ export async function deleteJournalBook(
     BOOKS_KEY(userId),
     books.filter((b) => b.id !== bookId)
   );
-  removeBookCloud(userId, bookId);
+  await removeBookCloud(userId, bookId);
+  emitBooksChanged();
 
   const entries = loadLocal<{ bookId?: string }>(JOURNAL_KEY(userId), () => []);
   saveLocal(
@@ -566,7 +597,8 @@ export async function deleteEntityBook(
     ENTITIES_KEY(userId),
     entities.filter((e) => e.id !== entityId)
   );
-  removeEntityCloud(userId, entityId);
+  await removeEntityCloud(userId, entityId);
+  emitBooksChanged();
   const rules = loadLocal<COARule>(RULES_KEY(userId), createDefaultCoaRules);
   const remainingRules = rules.filter((r) => r.entityId !== entityId);
   saveLocal(RULES_KEY(userId), remainingRules);

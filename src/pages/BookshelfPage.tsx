@@ -96,9 +96,9 @@ export const BookshelfPage: React.FC = () => {
   const [bookType, setBookType] = useState<BookType>('general');
   const [creating, setCreating] = useState(false);
 
-  const loadShelf = useCallback(async () => {
+  const loadShelf = useCallback(async (opts?: { quiet?: boolean }) => {
     if (!user) return;
-    setLoading(true);
+    if (!opts?.quiet) setLoading(true);
     try {
       const [fetchedEntities, fetchedBooks, fetchedEntries] = await Promise.all([
         getEntities(user.uid, isDemo),
@@ -108,27 +108,39 @@ export const BookshelfPage: React.FC = () => {
       setEntities(fetchedEntities);
       setBooks(fetchedBooks);
       setEntries(fetchedEntries);
-      if (fetchedEntities.length > 0 && !selectedEntityId) {
-        setSelectedEntityId(fetchedEntities[0].id);
-      }
+      setSelectedEntityId((prev) => prev || fetchedEntities[0]?.id || '');
     } catch (err) {
       console.error('Error loading book shelf:', err);
     } finally {
-      setLoading(false);
+      if (!opts?.quiet) setLoading(false);
     }
-  }, [user, isDemo, selectedEntityId]);
+  }, [user, isDemo]);
 
   useEffect(() => {
-    loadShelf();
+    void loadShelf();
   }, [loadShelf]);
 
-  // Live sync: another device created/updated/deleted a book or entity
+  // Live sync from other devices + tab focus refresh
   useEffect(() => {
     const onBooksChanged = () => {
-      void loadShelf();
+      void loadShelf({ quiet: true });
+    };
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void loadShelf({ quiet: true });
     };
     window.addEventListener('e_accountant_books_changed', onBooksChanged);
-    return () => window.removeEventListener('e_accountant_books_changed', onBooksChanged);
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', onBooksChanged);
+    // Light polling while shelf is open so books appear even if a listener was delayed
+    const poll = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void loadShelf({ quiet: true });
+    }, 12000);
+    return () => {
+      window.removeEventListener('e_accountant_books_changed', onBooksChanged);
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('focus', onBooksChanged);
+      window.clearInterval(poll);
+    };
   }, [loadShelf]);
 
   const handleOpenCreateModal = useCallback(
@@ -273,17 +285,17 @@ export const BookshelfPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-8 pb-16">
+    <div className="space-y-5 sm:space-y-8 pb-8 sm:pb-16">
       {/* Clean Canvas Header */}
       <div
         data-tour="shelf-header"
-        className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 pb-6 border-b border-slate-200/70 dark:border-slate-800"
+        className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between sm:gap-4 pb-4 sm:pb-6 border-b border-slate-200/70 dark:border-slate-800 sticky top-0 z-10 -mx-1 px-1 bg-[var(--neo-bg)]/95 backdrop-blur-md pt-1"
       >
-        <div className="space-y-1">
-          <h1 className="text-2xl font-display font-bold tracking-tight text-slate-900 dark:text-white">
+        <div className="space-y-0.5 sm:space-y-1 min-w-0">
+          <h1 className="text-xl sm:text-2xl font-display font-bold tracking-tight text-slate-900 dark:text-white truncate">
             Your Accounting Bookshelf
           </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400">
+          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 line-clamp-2">
             Open any book to record transactions through Journal, Ledger, Trial Balance, and Financial Health.
           </p>
         </div>
@@ -292,7 +304,7 @@ export const BookshelfPage: React.FC = () => {
           type="button"
           data-tour="open-books-cta"
           onClick={() => handleOpenCreateModal()}
-          className="neo-btn-primary inline-flex items-center space-x-2 px-5 py-2.5 text-sm font-semibold whitespace-nowrap shrink-0"
+          className="neo-btn-primary inline-flex items-center justify-center gap-2 w-full sm:w-auto min-h-[44px] px-5 py-2.5 text-sm font-semibold whitespace-nowrap shrink-0"
         >
           <BookOpen className="w-4 h-4" />
           <span>Open Books</span>

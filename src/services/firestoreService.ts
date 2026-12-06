@@ -52,13 +52,19 @@ export async function saveFirestoreDocument(
   collectionName: string,
   docId: string,
   data: Record<string, any>
-): Promise<void> {
-  if (!canUseFirestore(userId)) return;
+): Promise<boolean> {
+  if (!canUseFirestore(userId)) {
+    console.warn(`Firestore save skipped (auth mismatch) for ${collectionName}/${docId}`);
+    return false;
+  }
   try {
     const docRef = doc(db, 'users', userId, collectionName, docId);
-    await setDoc(docRef, stripUndefined({ ...data, updatedAt: new Date().toISOString() }), { merge: true });
+    const payload = stripUndefined({ ...data, id: docId, updatedAt: new Date().toISOString() });
+    await setDoc(docRef, payload, { merge: true });
+    return true;
   } catch (err) {
-    console.warn(`Failed to save Firestore document in ${collectionName}:`, err);
+    console.error(`Failed to save Firestore document in ${collectionName}/${docId}:`, err);
+    return false;
   }
 }
 
@@ -103,19 +109,24 @@ export function subscribeToCollection<T extends { id?: string }>(
     colRef,
     { includeMetadataChanges: true },
     (snap: QuerySnapshot<DocumentData>) => {
-      // Skip snapshots that only reflect our own pending local writes to avoid loops.
-      if (snap.metadata.hasPendingWrites) {
-        return;
-      }
-
       const docs = snap.docs.map((d) => {
-        const data = d.data() as T;
-        // Ensure id is present even if the stored document omitted it.
-        if (data && typeof data === 'object' && !(data as any).id) {
-          (data as any).id = d.id;
-        }
+        const data = { ...(d.data() as object), id: d.id } as T;
         return data;
       });
+
+      // Still notify callers about pending local writes (so UI can show "Syncing…"),
+      // but only apply full server-confirmed docs when hasPendingWrites is false.
+      if (snap.metadata.hasPendingWrites) {
+        onChange({
+          docs,
+          added: [],
+          modified: [],
+          removed: [],
+          fromCache: snap.metadata.fromCache,
+          hasPendingWrites: true,
+        });
+        return;
+      }
 
       const added: T[] = [];
       const modified: T[] = [];
@@ -123,13 +134,9 @@ export function subscribeToCollection<T extends { id?: string }>(
 
       snap.docChanges().forEach((change) => {
         if (change.type === 'added') {
-          const data = change.doc.data() as T;
-          if (data && !(data as any).id) (data as any).id = change.doc.id;
-          added.push(data);
+          added.push({ ...(change.doc.data() as object), id: change.doc.id } as T);
         } else if (change.type === 'modified') {
-          const data = change.doc.data() as T;
-          if (data && !(data as any).id) (data as any).id = change.doc.id;
-          modified.push(data);
+          modified.push({ ...(change.doc.data() as object), id: change.doc.id } as T);
         } else if (change.type === 'removed') {
           removed.push(change.doc.id);
         }

@@ -509,3 +509,59 @@ button,
     max-width: 100% !important;
   }
 }
+
+/* ============================================================
+   Mobile website optimisations (touch, safe areas, density)
+   ============================================================ */
+@layer utilities {
+  .touch-target {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
+
+@media (max-width: 767px) {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  body {
+    overflow-x: hidden;
+    overscroll-behavior-y: contain;
+  }
+
+  /* Prefer system font metrics and reduce accidental horizontal scroll */
+  #root,
+  #root > div {
+    max-width: 100vw;
+    overflow-x: hidden;
+  }
+
+  /* Larger, easier taps on primary controls */
+  button,
+  [role='button'],
+  a.neo-btn-primary,
+  .neo-btn-primary {
+    min-height: 44px;
+  }
+
+  input,
+  select,
+  textarea {
+    font-size: 16px !important; /* prevents iOS zoom on focus */
+  }
+
+  /* Compact neo cards on phones */
+  .neo-card {
+    border-radius: 1rem;
+  }
+
+  /* Tables: allow horizontal swipe without breaking the page */
+  table {
+    display: block;
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+}

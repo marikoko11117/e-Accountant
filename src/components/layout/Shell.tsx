@@ -205,7 +205,7 @@ export const Shell: React.FC = () => {
         />
 
         <main
-          className={`flex-1 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-4 pb-[calc(6rem+env(safe-area-inset-bottom))] ${
+          className={`flex-1 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] pt-3 sm:pt-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] ${
             IS_MOBILE_ONLY ? '' : 'md:pb-8'
           } sm:p-6 lg:p-8 max-w-6xl w-full mx-auto flex flex-col`}
         >
