@@ -3,9 +3,18 @@ import { getAuth, type Auth } from 'firebase/auth';
 import { getFirestore, type Firestore } from 'firebase/firestore';
 import { getAnalytics, isSupported, type Analytics } from 'firebase/analytics';
 
+// Google redirect sign-in only survives the round trip if authDomain is the same site the app is
+// served from (browsers block third-party storage otherwise). Firebase Hosting serves the auth
+// handler on both *.web.app and *.firebaseapp.com, so follow whichever one the page is opened on.
+const FIREBASE_HOSTING_HOST = /\.(web\.app|firebaseapp\.com)$/;
+const pageHost = typeof window !== 'undefined' ? window.location.hostname : '';
+const authDomain =
+  import.meta.env.VITE_FIREBASE_AUTH_DOMAIN ||
+  (FIREBASE_HOSTING_HOST.test(pageHost) ? pageHost : 'e-accountantforyou.firebaseapp.com');
+
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY || "AIzaSyBRJzTQsfXSW4Q8vjiAiH36G6xzydatw5w",
-  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || "e-accountantforyou.firebaseapp.com",
+  authDomain,
   projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || "e-accountantforyou",
   storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || "e-accountantforyou.firebasestorage.app",
   messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID || "6732559027",
