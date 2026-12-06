@@ -3,7 +3,6 @@ import path from 'path';
 import fs from 'fs';
 import fsp from 'fs/promises';
 import crypto from 'crypto';
-import { execSync } from 'child_process';
 import { fileURLToPath } from 'url';
 import JSZip from 'jszip';
 import { GoogleGenAI, Type } from '@google/genai';
@@ -657,17 +656,7 @@ npm run dev
 
   // Mount Vite dev middleware in development or static dist in production
   const distPath = path.resolve(__dirname, 'dist');
-  let hasBuiltDist = fs.existsSync(path.join(distPath, 'index.html'));
-  if (!hasBuiltDist && (process.env.NODE_ENV === 'production' || process.env.K_SERVICE || process.env.npm_lifecycle_event === 'start')) {
-    try {
-      console.log('No production build found at dist/index.html. Building automatically...');
-      execSync('npx vite build', { stdio: 'inherit', cwd: __dirname });
-      hasBuiltDist = fs.existsSync(path.join(distPath, 'index.html'));
-    } catch (buildErr) {
-      console.warn('Auto-build failed:', buildErr);
-    }
-  }
-
+  const hasBuiltDist = fs.existsSync(path.join(distPath, 'index.html'));
   const isDevLifecycle =
     process.env.npm_lifecycle_event === 'dev' ||
     process.env.NODE_ENV === 'development';
@@ -700,22 +689,18 @@ npm run dev
       res.sendFile(path.join(distPath, 'index.html'));
     });
   } else {
-    try {
-      const { createServer: createViteServer } = await import('vite');
-      const vite = await createViteServer({
-        server: { middlewareMode: true },
-        appType: 'spa',
-      });
-      app.use(vite.middlewares);
-    } catch (viteErr) {
-      console.warn('Vite dev server middleware could not be loaded:', viteErr);
-      if (hasBuiltDist) {
-        app.use(express.static(distPath));
-        app.use((_req, res) => res.sendFile(path.join(distPath, 'index.html')));
-      } else {
-        app.use((_req, res) => res.status(503).send('App is building or unavailable. Please try again shortly.'));
-      }
+    if (process.env.NODE_ENV === 'production' || process.env.K_SERVICE) {
+      // vite is a devDependency; never fall through to the dev server in production.
+      throw new Error(
+        'No production build found at dist/index.html. Run "npm run build" before "npm start".'
+      );
     }
+    const { createServer: createViteServer } = await import('vite');
+    const vite = await createViteServer({
+      server: { middlewareMode: true },
+      appType: 'spa',
+    });
+    app.use(vite.middlewares);
   }
 
   app.listen(PORT, '0.0.0.0', () => {

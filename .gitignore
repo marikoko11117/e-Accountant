@@ -1,0 +1,29 @@
+# Dependencies & build outputs
+node_modules/
+dist/
+dist-mobile/
+dist-apk/
+
+# Local environment secrets (NEVER commit)
+.env
+.env.local
+.env.*.local
+
+# Android build & signing secrets (NEVER commit)
+android/local.properties
+android/.gradle/
+android/build/
+android/app/build/
+*.jks
+*.keystore
+*.p12
+*.pfx
+key.properties
+
+# AI Studio scratch/session artifacts (not part of the app)
+.aistudio/
+public/assets/aistudio/
+
+# Compiled binaries: publish via GitHub Releases and set VITE_APK_URL instead of committing
+downloads/*.apk
+dist-apk/

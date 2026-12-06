@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
@@ -9,28 +9,38 @@ interface GoogleSignInButtonProps {
   onError: (message: string | null) => void;
 }
 
-const IGNORED_CODES = ['auth/popup-closed-by-user', 'auth/cancelled-popup-request'];
+const IGNORED_CODES = ['auth/popup-closed-by-user', 'auth/cancelled-popup-request', 'auth/redirect-cancelled-by-user'];
 
 /** "Continue with Google" button with an "or" divider above it. Redirect after sign-in is handled by the page. */
 export const GoogleSignInButton: React.FC<GoogleSignInButtonProps> = ({ disabled, onError }) => {
-  const { signInWithGoogle } = useAuth();
+  const { signInWithGoogle, redirectError, clearRedirectError } = useAuth();
   const { t } = useLanguage();
   const [busy, setBusy] = useState(false);
+
+  // Show an error from a redirect sign-in that failed after the page reloaded.
+  useEffect(() => {
+    if (!redirectError) return;
+    const code = (redirectError as { code?: string } | null)?.code;
+    if (!code || !IGNORED_CODES.includes(code)) {
+      onError(formatAuthError(redirectError, t));
+    }
+    clearRedirectError();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [redirectError]);
 
   const handleClick = async () => {
     onError(null);
     setBusy(true);
     try {
-      await signInWithGoogle();
+      await signInWithGoogle(); // navigates away; control only returns here on failure
     } catch (err: unknown) {
       const code = (err as { code?: string } | null)?.code;
-      // Closing the Google window is not an error worth showing.
+      // Cancelling is not an error worth showing.
       if (!code || !IGNORED_CODES.includes(code)) {
         onError(formatAuthError(err, t));
       }
-    } finally {
-      setBusy(false);
     }
+    setBusy(false);
   };
 
   return (

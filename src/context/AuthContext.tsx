@@ -1,10 +1,10 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import {
   createUserWithEmailAndPassword,
+  getRedirectResult,
   GoogleAuthProvider,
   onAuthStateChanged,
   signInWithEmailAndPassword,
-  signInWithPopup,
   signInWithRedirect,
   signOut as firebaseSignOut,
   type User as FirebaseUser,
@@ -86,6 +86,9 @@ interface AuthContextType {
   signIn: (email: string, password: string) => Promise<void>;
   signUp: (email: string, password: string, displayName?: string, pin?: string) => Promise<void>;
   signInWithGoogle: () => Promise<void>;
+  /** Error from a Google redirect sign-in that failed while the app was reloading. */
+  redirectError: unknown;
+  clearRedirectError: () => void;
   createLocalAccount: (input: CreateLocalAccountInput) => Promise<void>;
   signInWithPin: (uid: string, pin: string) => Promise<void>;
   updateAccountPin: (pin: string | null) => Promise<void>;
@@ -147,6 +150,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [isDemo, setIsDemo] = useState<boolean>(false);
   const [authProvider, setAuthProvider] = useState<AuthProviderKind>(null);
   const [persistenceMode, setPersistenceMode] = useState<PersistenceKind>('device-local');
+  const [redirectError, setRedirectError] = useState<unknown>(null);
 
   const applyFirebaseUser = useCallback((fu: FirebaseUser) => {
     localStorage.removeItem(DEMO_STORAGE_KEY);
@@ -165,7 +169,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       localStorage.removeItem(DEMO_STORAGE_KEY);
     }
 
-    // Firebase restores the previous session (if any) and reports every sign-in / sign-out.
+    // 1) Finish a Google sign-in that started with signInWithRedirect (no-op on a normal page load).
+    //    Errors are kept so the sign-in screen can show them.
+    const redirectDone: Promise<void> = getRedirectResult(firebaseAuth)
+      .then((result) => {
+        if (result?.user) applyFirebaseUser(result.user);
+      })
+      .catch((err) => {
+        console.error('Google redirect sign-in failed:', err);
+        setRedirectError(err);
+      });
+
+    // 2) onAuthStateChanged is the single source of truth. `loading` stays true (so ProtectedRoute
+    //    shows its spinner and no page queries Firestore) until the redirect result has been handled
+    //    AND Firebase has reported whether someone is signed in.
     const unsubscribe = onAuthStateChanged(
       firebaseAuth,
       (fu) => {
@@ -175,29 +192,38 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           return;
         }
 
-        const savedDemo = demoModeActive ? localStorage.getItem(DEMO_STORAGE_KEY) : null;
-        if (savedDemo) {
-          try {
-            const parsed = normalizeDemoUser(JSON.parse(savedDemo) as AuthUser);
-            localStorage.setItem(DEMO_STORAGE_KEY, JSON.stringify(parsed));
-            setUser(parsed);
-            setIsDemo(true);
-            setAuthProvider('demo');
-            setPersistenceMode('demo');
-            setActivePreferenceContext(parsed.uid);
+        void redirectDone.then(() => {
+          // A redirect result may have signed the user in while we waited.
+          if (firebaseAuth.currentUser) {
+            applyFirebaseUser(firebaseAuth.currentUser);
             setLoading(false);
             return;
-          } catch {
-            localStorage.removeItem(DEMO_STORAGE_KEY);
           }
-        }
 
-        setUser(null);
-        setIsDemo(false);
-        setAuthProvider(null);
-        setPersistenceMode('device-local');
-        setActivePreferenceContext(null);
-        setLoading(false);
+          const savedDemo = demoModeActive ? localStorage.getItem(DEMO_STORAGE_KEY) : null;
+          if (savedDemo) {
+            try {
+              const parsed = normalizeDemoUser(JSON.parse(savedDemo) as AuthUser);
+              localStorage.setItem(DEMO_STORAGE_KEY, JSON.stringify(parsed));
+              setUser(parsed);
+              setIsDemo(true);
+              setAuthProvider('demo');
+              setPersistenceMode('demo');
+              setActivePreferenceContext(parsed.uid);
+              setLoading(false);
+              return;
+            } catch {
+              localStorage.removeItem(DEMO_STORAGE_KEY);
+            }
+          }
+
+          setUser(null);
+          setIsDemo(false);
+          setAuthProvider(null);
+          setPersistenceMode('device-local');
+          setActivePreferenceContext(null);
+          setLoading(false);
+        });
       },
       (err) => {
         console.error('Firebase auth state error:', err);
@@ -242,24 +268,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     applyFirebaseUser(cred.user);
   };
 
-  // "Continue with Google": works for both new and returning users. Nothing is saved besides the
-  // Firebase sign-in itself. If the browser blocks the popup, fall back to a full-page redirect;
-  // the app then picks the session up automatically when it reloads.
+  // "Continue with Google": full-page redirect. The page leaves and comes back, so there is nothing to
+  // await here; the session is completed by getRedirectResult()/onAuthStateChanged in the effect above.
   const signInWithGoogle = async () => {
+    setRedirectError(null);
     const provider = new GoogleAuthProvider();
     provider.setCustomParameters({ prompt: 'select_account' });
-    try {
-      const cred = await signInWithPopup(firebaseAuth, provider);
-      applyFirebaseUser(cred.user);
-    } catch (err) {
-      const code = (err as { code?: string } | null)?.code;
-      if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
-        await signInWithRedirect(firebaseAuth, provider);
-        return;
-      }
-      throw err;
-    }
+    await signInWithRedirect(firebaseAuth, provider);
   };
+
+  const clearRedirectError = useCallback(() => setRedirectError(null), []);
 
   // PIN sign-in without a password cannot create a Firebase session, so it is no longer offered.
   // The PIN still works as the on-device screen lock once you are signed in.
@@ -326,6 +344,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         signIn,
         signUp,
         signInWithGoogle,
+        redirectError,
+        clearRedirectError,
         createLocalAccount,
         signInWithPin,
         updateAccountPin,
