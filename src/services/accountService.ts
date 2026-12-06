@@ -3,7 +3,7 @@ import { DEFAULT_BOOK_ID } from './bookService';
 import { emitSearchDataChanged } from '../hooks/useSearchIndex';
 import { getJournalEntries } from './journalService';
 import { toCents, fromCents } from '../utils/money';
-import { fetchFirestoreCollection, saveFirestoreDocument } from './firestoreService';
+import { fetchFirestoreCollection, saveFirestoreDocument, deleteFirestoreDocument } from './firestoreService';
 
 const ACCOUNTS_STORAGE_KEY_PREFIX = 'e_accountant_accounts_';
 
@@ -121,6 +121,12 @@ export async function getAccounts(userId: string, _isDemo = false, bookId?: stri
     saveLocalAccounts(userId, accounts);
   } else {
     accounts = loadLocalAccounts(userId);
+    // First cloud session: push local accounts so other devices receive them
+    if (remote !== null && accounts.length > 0) {
+      for (const acc of accounts) {
+        if (acc.id) void saveFirestoreDocument(userId, 'accounts', acc.id, acc);
+      }
+    }
   }
   const scoped = bookId
     ? accounts.filter((a) => (a.bookId || DEFAULT_BOOK_ID) === bookId)
@@ -224,6 +230,7 @@ export async function deleteAccount(userId: string, accountId: string, isDemo = 
   const current = loadLocalAccounts(userId);
   const updated = current.filter((a) => a.id !== accountId);
   saveLocalAccounts(userId, updated);
+  void deleteFirestoreDocument(userId, 'accounts', accountId);
   emitSearchDataChanged();
 }
 

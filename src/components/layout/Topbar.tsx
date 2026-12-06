@@ -117,13 +117,25 @@ export const Topbar: React.FC<TopbarProps> = ({
             } items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold whitespace-nowrap ${
               syncMode === 'demo'
                 ? 'bg-amber-500/15 text-amber-800 dark:text-amber-200 border border-amber-500/40'
-                : 'neo-inset text-slate-600 dark:text-slate-300'
+                : syncMode === 'cloud'
+                  ? 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-200 border border-emerald-500/40'
+                  : 'neo-inset text-slate-600 dark:text-slate-300'
             }`}
-            title={syncMode === 'demo' ? t('sync.demoDeviceOnly') : t('sync.localDeviceOnly')}
+            title={
+              syncMode === 'demo'
+                ? t('sync.demoDeviceOnly')
+                : syncMode === 'cloud'
+                  ? t('sync.cloudSynced')
+                  : t('sync.localDeviceOnly')
+            }
           >
             <HardDrive className="w-3.5 h-3.5 shrink-0" />
             <span>
-              {syncMode === 'demo' ? t('auth.demoActiveBadge') : t('sync.localDeviceOnly')}
+              {syncMode === 'demo'
+                ? t('auth.demoActiveBadge')
+                : syncMode === 'cloud'
+                  ? t('sync.cloudSynced')
+                  : t('sync.localDeviceOnly')}
             </span>
           </span>
         </div>

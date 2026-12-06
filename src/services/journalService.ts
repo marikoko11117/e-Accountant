@@ -13,7 +13,7 @@ import { DEFAULT_BOOK_ID } from './bookService';
 import { emitSearchDataChanged } from '../hooks/useSearchIndex';
 import { toCents, fromCents, formatMoney } from '../utils/money';
 import { extractEntryYear } from '../utils/dates';
-import { fetchFirestoreCollection, saveFirestoreDocument } from './firestoreService';
+import { fetchFirestoreCollection, saveFirestoreDocument, deleteFirestoreDocument } from './firestoreService';
 
 const JOURNAL_STORAGE_KEY_PREFIX = 'e_accountant_journal_';
 const ACCOUNTS_STORAGE_KEY_PREFIX = 'e_accountant_accounts_';
@@ -71,14 +71,20 @@ function loadLocalEntries(userId: string): JournalEntry[] {
 function saveLocalEntries(userId: string, entries: JournalEntry[]): void {
   try {
     localStorage.setItem(getJournalKey(userId), JSON.stringify(entries));
-    for (const entry of entries) {
-      if (entry.id) {
-        void saveFirestoreDocument(userId, 'entries', entry.id, entry);
-      }
-    }
   } catch (err) {
     console.error('Failed to save journal entries:', err);
   }
+}
+
+/** Write only the changed entry to Firestore (avoids rewriting the whole collection). */
+function persistEntryToCloud(userId: string, entry: JournalEntry): void {
+  if (entry?.id) {
+    void saveFirestoreDocument(userId, 'entries', entry.id, entry);
+  }
+}
+
+function removeEntryFromCloud(userId: string, entryId: string): void {
+  void deleteFirestoreDocument(userId, 'entries', entryId);
 }
 
 function loadLocalAccounts(userId: string): Account[] {
@@ -94,13 +100,14 @@ function loadLocalAccounts(userId: string): Account[] {
 function saveLocalAccounts(userId: string, accounts: Account[]): void {
   try {
     localStorage.setItem(getAccountsKey(userId), JSON.stringify(accounts));
-    for (const acc of accounts) {
-      if (acc.id) {
-        void saveFirestoreDocument(userId, 'accounts', acc.id, acc);
-      }
-    }
   } catch (err) {
     console.error('Failed to save accounts:', err);
+  }
+}
+
+function persistAccountToCloud(userId: string, account: Account): void {
+  if (account?.id) {
+    void saveFirestoreDocument(userId, 'accounts', account.id, account);
   }
 }
 
@@ -169,6 +176,12 @@ export async function getJournalEntries(
     saveLocalEntries(userId, entries);
   } else {
     entries = loadLocalEntries(userId);
+    // First cloud session with local data: upload once so other devices can see it
+    if (remote !== null && entries.length > 0) {
+      for (const entry of entries) {
+        if (entry.id) persistEntryToCloud(userId, entry);
+      }
+    }
   }
   const scoped = bookId
     ? entries.filter((e) => (e.bookId || DEFAULT_BOOK_ID) === bookId)
@@ -302,6 +315,7 @@ export async function createJournalEntry(
   };
 
   saveLocalEntries(userId, [newEntry, ...allEntries]);
+  persistEntryToCloud(userId, newEntry);
 
   if (targetStatus === 'posted') {
     const accounts = loadLocalAccounts(userId);
@@ -315,6 +329,12 @@ export async function createJournalEntry(
       return { ...acc, currentBalance: fromCents(balanceCents), updatedAt: now };
     });
     saveLocalAccounts(userId, updatedAccounts);
+    // Persist only accounts whose balances changed
+    for (const acc of updatedAccounts) {
+      if (fullLines.some((l) => l.accountId === acc.id)) {
+        persistAccountToCloud(userId, acc);
+      }
+    }
   }
 
   emitSearchDataChanged();
@@ -370,21 +390,24 @@ export async function voidJournalEntry(
       return { ...acc, currentBalance: fromCents(balanceCents), updatedAt: now };
     });
     saveLocalAccounts(userId, updatedAccounts);
+    for (const acc of updatedAccounts) {
+      if (entry.lines?.some((l) => l.accountId === acc.id)) {
+        persistAccountToCloud(userId, acc);
+      }
+    }
   }
 
-  const updatedEntries = entries.map((e) =>
-    e.id === entryId
-      ? {
-          ...e,
-          status: 'voided' as const,
-          voidReason: trimmedReason,
-          voidedAt: now,
-          auditTrail: [...(e.auditTrail || []), voidAudit],
-          updatedAt: now,
-        }
-      : e
-  );
+  const voidedEntry: JournalEntry = {
+    ...entry,
+    status: 'voided' as const,
+    voidReason: trimmedReason,
+    voidedAt: now,
+    auditTrail: [...(entry.auditTrail || []), voidAudit],
+    updatedAt: now,
+  };
+  const updatedEntries = entries.map((e) => (e.id === entryId ? voidedEntry : e));
   saveLocalEntries(userId, updatedEntries);
+  persistEntryToCloud(userId, voidedEntry);
   emitSearchDataChanged();
 }
 
@@ -431,6 +454,7 @@ export async function updateJournalEntryMeta(
     userId,
     entries.map((e) => (e.id === entryId ? updatedEntry : e))
   );
+  persistEntryToCloud(userId, updatedEntry);
   emitSearchDataChanged();
   return updatedEntry;
 }
@@ -557,6 +581,15 @@ export async function correctJournalEntry(
 
   saveLocalAccounts(userId, updatedAccounts);
   saveLocalEntries(userId, updatedEntries);
+  persistEntryToCloud(userId, replacementEntry);
+  const voidedOriginal = updatedEntries.find((e) => e.id === entryId);
+  if (voidedOriginal) persistEntryToCloud(userId, voidedOriginal);
+  const touchedIds = new Set(
+    [...oldLines, ...fullLines].map((l) => l.accountId).filter(Boolean)
+  );
+  for (const acc of updatedAccounts) {
+    if (touchedIds.has(acc.id)) persistAccountToCloud(userId, acc);
+  }
   emitSearchDataChanged();
   return replacementEntry;
 }
@@ -653,12 +686,18 @@ export async function updateDraftJournalEntry(
       return { ...acc, currentBalance: fromCents(balanceCents), updatedAt: now };
     });
     saveLocalAccounts(userId, updatedAccounts);
+    for (const acc of updatedAccounts) {
+      if (fullLines.some((l) => l.accountId === acc.id)) {
+        persistAccountToCloud(userId, acc);
+      }
+    }
   }
 
   saveLocalEntries(
     userId,
     entries.map((e) => (e.id === entryId ? updatedEntry : e))
   );
+  persistEntryToCloud(userId, updatedEntry);
   emitSearchDataChanged();
   return updatedEntry;
 }
@@ -683,6 +722,8 @@ export async function attachReceiptsToJournalEntry(
       : e
   );
   saveLocalEntries(userId, updated);
+  const attached = updated.find((e) => e.id === entryId);
+  if (attached) persistEntryToCloud(userId, attached);
   emitSearchDataChanged();
 }
 
@@ -702,6 +743,7 @@ export async function deleteDraftJournalEntry(
     userId,
     entries.filter((e) => e.id !== entryId)
   );
+  removeEntryFromCloud(userId, entryId);
   emitSearchDataChanged();
 }
 
@@ -738,6 +780,7 @@ export async function updateEntryAuditStatus(
     userId,
     entries.map((e) => (e.id === entryId ? updatedEntry : e))
   );
+  persistEntryToCloud(userId, updatedEntry);
   emitSearchDataChanged();
   return updatedEntry;
 }
@@ -777,6 +820,11 @@ export async function lockHistoricalBookEntries(
   if (lockedCount === 0) return 0;
 
   saveLocalEntries(userId, updatedEntries);
+  for (const entry of updatedEntries) {
+    if (entry.isLocked && entry.updatedAt === now) {
+      persistEntryToCloud(userId, entry);
+    }
+  }
   emitSearchDataChanged();
   return lockedCount;
 }

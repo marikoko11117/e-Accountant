@@ -20,9 +20,10 @@ import {
   updateJournalEntryMeta,
   voidJournalEntry,
 } from '../services/journalService';
+import { subscribeToCollection } from '../services/firestoreService';
 import { SEARCH_DATA_CHANGED_EVENT } from './useSearchIndex';
 
-export type SyncMode = 'demo' | 'local';
+export type SyncMode = 'demo' | 'local' | 'cloud';
 
 export interface BooksDataContextValue {
   accounts: Account[];
@@ -59,17 +60,35 @@ function parseReadableError(err: unknown): string {
   return err.message || 'Failed to load bookkeeping data.';
 }
 
+function writeLocalJournal(userId: string, entries: JournalEntry[]) {
+  try {
+    localStorage.setItem(`e_accountant_journal_${userId}`, JSON.stringify(entries));
+  } catch {
+    // ignore quota / private mode
+  }
+}
+
+function writeLocalAccounts(userId: string, accounts: Account[]) {
+  try {
+    localStorage.setItem(`e_accountant_accounts_${userId}`, JSON.stringify(accounts));
+  } catch {
+    // ignore
+  }
+}
+
 export const BooksDataProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user, isDemo } = useAuth();
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [entries, setEntries] = useState<JournalEntry[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
+  const [cloudActive, setCloudActive] = useState(false);
 
   const inFlightRef = useRef<Promise<void> | null>(null);
   const activeScopeRef = useRef<string>('');
+  const applyingRemoteRef = useRef(false);
 
-  const syncMode: SyncMode = isDemo ? 'demo' : 'local';
+  const syncMode: SyncMode = isDemo ? 'demo' : cloudActive ? 'cloud' : 'local';
 
   const loadData = useCallback(async () => {
     if (!user) {
@@ -77,6 +96,7 @@ export const BooksDataProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       setEntries([]);
       setError(null);
       setLoading(false);
+      setCloudActive(false);
       return;
     }
 
@@ -115,6 +135,7 @@ export const BooksDataProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     return run;
   }, [user, isDemo, accounts.length, entries.length]);
 
+  // Initial load on user / demo change
   useEffect(() => {
     const scope = user ? `${user.uid}:${isDemo ? 'demo' : 'live'}` : '';
     activeScopeRef.current = scope;
@@ -124,15 +145,78 @@ export const BooksDataProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       setEntries([]);
       setError(null);
       setLoading(false);
+      setCloudActive(false);
       return;
     }
     setLoading(true);
     void loadData();
   }, [user?.uid, isDemo]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Live Firestore listeners when signed in (non-demo)
+  useEffect(() => {
+    if (!user || isDemo) {
+      setCloudActive(false);
+      return;
+    }
+
+    const unsubs: Array<() => void> = [];
+    let entriesReady = false;
+    let accountsReady = false;
+
+    const markCloud = () => {
+      if (entriesReady || accountsReady) setCloudActive(true);
+    };
+
+    const entriesUnsub = subscribeToCollection<JournalEntry>(user.uid, 'entries', (payload) => {
+      if (payload.hasPendingWrites) return;
+      applyingRemoteRef.current = true;
+      entriesReady = true;
+      markCloud();
+
+      // Prefer full snapshot for consistency across devices
+      const next = [...payload.docs].sort((a, b) => {
+        const dateA = typeof a.entryDate === 'string' ? a.entryDate : '';
+        const dateB = typeof b.entryDate === 'string' ? b.entryDate : '';
+        return dateB.localeCompare(dateA);
+      });
+      setEntries(next);
+      writeLocalJournal(user.uid, next);
+      applyingRemoteRef.current = false;
+    });
+    if (entriesUnsub) unsubs.push(entriesUnsub);
+
+    const accountsUnsub = subscribeToCollection<Account>(user.uid, 'accounts', (payload) => {
+      if (payload.hasPendingWrites) return;
+      applyingRemoteRef.current = true;
+      accountsReady = true;
+      markCloud();
+
+      const next = [...payload.docs].sort((a, b) =>
+        String(a.code || '').localeCompare(String(b.code || ''), undefined, { numeric: true })
+      );
+      setAccounts(next);
+      writeLocalAccounts(user.uid, next);
+      applyingRemoteRef.current = false;
+    });
+    if (accountsUnsub) unsubs.push(accountsUnsub);
+
+    // If listeners couldn't attach (e.g. auth race), stay in local mode
+    if (unsubs.length === 0) {
+      setCloudActive(false);
+    }
+
+    return () => {
+      unsubs.forEach((u) => u());
+      setCloudActive(false);
+    };
+  }, [user?.uid, isDemo]);
+
+  // Search-index / other modules can still force a refresh
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const handleDataChanged = () => {
+      // Skip if we just applied a remote snapshot to avoid feedback loops
+      if (applyingRemoteRef.current) return;
       if (user) {
         void loadData();
       }
@@ -145,10 +229,15 @@ export const BooksDataProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     async (data: CreateJournalEntryInput): Promise<JournalEntry> => {
       if (!user) throw new Error('Authentication required.');
       const created = await createJournalEntry(user.uid, data, isDemo);
-      await loadData();
+      // Optimistic local update; live listener will reconcile when cloud confirms
+      setEntries((prev) => {
+        const next = [created, ...prev.filter((e) => e.id !== created.id)];
+        writeLocalJournal(user.uid, next);
+        return next;
+      });
       return created;
     },
-    [user, isDemo, loadData]
+    [user, isDemo]
   );
 
   const updateEntryMetaAction = useCallback(
@@ -158,16 +247,21 @@ export const BooksDataProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     ): Promise<JournalEntry> => {
       if (!user) throw new Error('Authentication required.');
       const updated = await updateJournalEntryMeta(user.uid, entryId, updates, isDemo);
-      await loadData();
+      setEntries((prev) => {
+        const next = prev.map((e) => (e.id === entryId ? updated : e));
+        writeLocalJournal(user.uid, next);
+        return next;
+      });
       return updated;
     },
-    [user, isDemo, loadData]
+    [user, isDemo]
   );
 
   const correctEntry = useCallback(
     async (entryId: string, newData: CreateJournalEntryInput): Promise<JournalEntry> => {
       if (!user) throw new Error('Authentication required.');
       const replacement = await correctJournalEntry(user.uid, entryId, newData, isDemo);
+      // Reload accounts + entries so balances stay consistent
       await loadData();
       return replacement;
     },
@@ -188,10 +282,16 @@ export const BooksDataProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       if (!user) throw new Error('Authentication required.');
       const performer = user.displayName || user.email || 'User';
       const updated = await updateEntryAuditStatus(user.uid, entryId, auditStatus, performer, isDemo);
-      await loadData();
+      if (updated) {
+        setEntries((prev) => {
+          const next = prev.map((e) => (e.id === entryId ? updated : e));
+          writeLocalJournal(user.uid, next);
+          return next;
+        });
+      }
       return updated;
     },
-    [user, isDemo, loadData]
+    [user, isDemo]
   );
 
   const seedAccounts = useCallback(
