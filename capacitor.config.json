@@ -1,0 +1,14 @@
+{
+  "appId": "com.eaccountant.app",
+  "appName": "e-Accountant",
+  "webDir": "www",
+  "bundledWebRuntime": false,
+  "server": {
+    "androidScheme": "https",
+    "cleartext": false
+  },
+  "android": {
+    "backgroundColor": "#F4F6FA",
+    "allowMixedContent": false
+  }
+}

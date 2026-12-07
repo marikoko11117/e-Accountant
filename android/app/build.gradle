@@ -1,0 +1,87 @@
+plugins {
+    id 'com.android.application'
+}
+
+def resolveVersionCode = {
+    if (project.hasProperty('VERSION_CODE') && project.property('VERSION_CODE').toString().isInteger()) {
+        return project.property('VERSION_CODE').toString().toInteger()
+    }
+    def envCode = System.getenv('VERSION_CODE')
+    if (envCode != null && envCode.isInteger()) {
+        return envCode.toInteger()
+    }
+    return 1
+}
+
+def resolveVersionName = {
+    if (project.hasProperty('VERSION_NAME') && !project.property('VERSION_NAME').toString().trim().isEmpty()) {
+        return project.property('VERSION_NAME').toString().trim()
+    }
+    def envName = System.getenv('VERSION_NAME')
+    if (envName != null && !envName.trim().isEmpty()) {
+        return envName.trim()
+    }
+    return '1.0.0'
+}
+
+def releaseKeystorePath = System.getenv('ANDROID_KEYSTORE_PATH') ?: (project.hasProperty('ANDROID_KEYSTORE_PATH') ? project.property('ANDROID_KEYSTORE_PATH').toString() : '')
+def hasReleaseSigning = releaseKeystorePath != null && !releaseKeystorePath.trim().isEmpty() && file(releaseKeystorePath).exists()
+
+android {
+    namespace 'com.eaccountant.app'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId "com.eaccountant.app"
+        minSdk 23
+        targetSdk 36
+        versionCode resolveVersionCode()
+        versionName resolveVersionName()
+    }
+
+    signingConfigs {
+        release {
+            if (hasReleaseSigning) {
+                storeFile file(releaseKeystorePath)
+                storePassword System.getenv('ANDROID_KEYSTORE_PASSWORD') ?: ''
+                keyAlias System.getenv('ANDROID_KEY_ALIAS') ?: ''
+                keyPassword System.getenv('ANDROID_KEY_PASSWORD') ?: (System.getenv('ANDROID_KEYSTORE_PASSWORD') ?: '')
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            debuggable true
+        }
+        release {
+            debuggable false
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (hasReleaseSigning) {
+                signingConfig signingConfigs.release
+            } else if (project.hasProperty('requireReleaseSigning') || System.getenv('CI') == 'true') {
+                throw new GradleException('Release upload keystore is required for Play release builds. Provide ANDROID_KEYSTORE_PATH, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, and ANDROID_KEY_PASSWORD.')
+            }
+        }
+    }
+
+    packaging {
+        jniLibs {
+            useLegacyPackaging = false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'androidx.appcompat:appcompat:1.7.0'
+    implementation 'androidx.webkit:webkit:1.12.1'
+    implementation 'androidx.activity:activity:1.9.3'
+    implementation 'com.google.android.material:material:1.12.0'
+}
