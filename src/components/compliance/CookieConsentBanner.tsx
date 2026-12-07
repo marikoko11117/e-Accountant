@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Cookie, X, Check } from 'lucide-react';
 import { LegalModal, PolicyTab } from './LegalModal';
+import { applyAnalyticsConsent } from '../../lib/firebase';
 
 export const COOKIE_CONSENT_KEY = 'e_accountant_cookie_consent';
 export const OPEN_COOKIE_BANNER_EVENT = 'e-accountant:open-cookie-banner';
@@ -25,6 +26,7 @@ export const CookieConsentBanner: React.FC = () => {
   const [legalModalOpen, setLegalModalOpen] = useState<boolean>(false);
   const [initialTab, setInitialTab] = useState<PolicyTab>('cookies');
   const [functionalEnabled, setFunctionalEnabled] = useState<boolean>(true);
+  const [analyticsEnabled, setAnalyticsEnabled] = useState<boolean>(false);
 
   useEffect(() => {
     try {
@@ -32,10 +34,11 @@ export const CookieConsentBanner: React.FC = () => {
       if (!consent) {
         setShowBanner(true);
       } else if (consent.startsWith('{')) {
-        const parsed = JSON.parse(consent) as { functional?: boolean };
+        const parsed = JSON.parse(consent) as { functional?: boolean; analytics?: boolean };
         if (typeof parsed.functional === 'boolean') {
           setFunctionalEnabled(parsed.functional);
         }
+        setAnalyticsEnabled(parsed.analytics === true);
       }
     } catch {
       setShowBanner(true);
@@ -61,11 +64,11 @@ export const CookieConsentBanner: React.FC = () => {
     };
   }, []);
 
-  const saveConsent = (functional: boolean) => {
+  const saveConsent = (functional: boolean, analytics: boolean) => {
     const payload = {
       essential: true,
       functional,
-      analytics: false,
+      analytics,
       timestamp: new Date().toISOString(),
     };
     try {
@@ -74,7 +77,9 @@ export const CookieConsentBanner: React.FC = () => {
     } catch {
       // ignore storage failure
     }
+    applyAnalyticsConsent(analytics);
     setFunctionalEnabled(functional);
+    setAnalyticsEnabled(analytics);
     setShowBanner(false);
   };
 
@@ -100,7 +105,7 @@ export const CookieConsentBanner: React.FC = () => {
                   Cookies &amp; Privacy Preferences
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
-                  We use essential storage for secure login, offline ledger sync, and your theme &amp; language settings. Zero ad trackers.
+                  We use essential storage for secure login, cloud and offline sync, and your theme &amp; language settings. Optional usage measurement is off unless you turn it on. No advertising trackers.
                 </p>
               </div>
             </div>
@@ -128,6 +133,24 @@ export const CookieConsentBanner: React.FC = () => {
               checked={functionalEnabled}
               onChange={(e) => setFunctionalEnabled(e.target.checked)}
               aria-label="Allow functional preference cookies"
+              className="w-4 h-4 rounded text-brand-600 focus:ring-brand-500 shrink-0"
+            />
+          </div>
+
+          <div className="neo-inset p-2.5 mb-3 flex items-center justify-between gap-3 text-xs">
+            <div>
+              <span className="font-semibold text-slate-800 dark:text-slate-200 block">
+                Usage Measurement (optional)
+              </span>
+              <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                Anonymous Google Analytics for Firebase. Off by default.
+              </span>
+            </div>
+            <input
+              type="checkbox"
+              checked={analyticsEnabled}
+              onChange={(e) => setAnalyticsEnabled(e.target.checked)}
+              aria-label="Allow optional usage measurement"
               className="w-4 h-4 rounded text-brand-600 focus:ring-brand-500 shrink-0"
             />
           </div>
@@ -161,14 +184,14 @@ export const CookieConsentBanner: React.FC = () => {
           <div className="grid grid-cols-2 gap-2.5 text-xs font-bold">
             <button
               type="button"
-              onClick={() => saveConsent(false)}
+              onClick={() => saveConsent(false, false)}
               className="neo-btn py-2.5 px-3 text-slate-700 dark:text-slate-200"
             >
               Essential Only
             </button>
             <button
               type="button"
-              onClick={() => saveConsent(functionalEnabled)}
+              onClick={() => saveConsent(functionalEnabled, analyticsEnabled)}
               className="neo-btn-primary py-2.5 px-3 inline-flex items-center justify-center gap-1.5"
             >
               <Check className="w-3.5 h-3.5" />

@@ -1,0 +1,18 @@
+Changes in this update (December 7, 2026)
+
+1. Analytics is now opt-in.
+   - src/lib/firebase.ts: Google Analytics for Firebase no longer starts at load. New applyAnalyticsConsent(); on load it starts only if a saved cookie choice has analytics = true.
+   - src/components/compliance/CookieConsentBanner.tsx: new "Usage Measurement (optional)" switch (off by default); "Essential Only" turns it off; banner text updated.
+2. Cloud deletion now covers every synced collection.
+   - src/services/firestoreService.ts: added periodLocks and pageLayouts to the delete list.
+   - src/locales/translations.ts: deletion success message (EN/ZH) now says cloud data is deleted and that removing the sign-in account is by email.
+   - The Firebase sign-in account itself is still NOT deleted by the app.
+3. AI receipt scan route.
+   - src/components/book/DeepDiveJournalMode.tsx: uses resolveMobileApiUrl() so VITE_API_BASE_URL is honoured; clearer message when no scanning server is reachable.
+   - server.ts: CORS for /api/ai (only ALLOWED_ORIGINS and the Android shells), plus OPTIONS preflight.
+   - .env.example: explains VITE_API_BASE_URL / ALLOWED_ORIGINS and pre-fills the VITE_ legal values.
+   - Firebase Hosting alone is static; deploy server.ts somewhere (for example Cloud Run) and set VITE_API_BASE_URL to it for AI scanning to work on the live site.
+4. Legal text (src/config/legal/*.txt) replaced with the updated versions (your operator details, analytics opt-in, deletion, AI wording, Philippine Data Privacy Act section). Remaining [BRACKETS]: [YOUR FULL NAME], the optional testing note and the court venue in the Terms.
+5. index.html description no longer says data is on-device only.
+
+Not changed: books/entities/receipts sync behaviour, password reset, email verification, App Check, the stale dist/ folder (run the build again).

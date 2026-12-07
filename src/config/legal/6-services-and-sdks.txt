@@ -1,43 +1,41 @@
-DRAFT - not legal advice. Fill in every [BRACKETED] item and have a qualified lawyer review before public release.
-
-THIRD-PARTY SERVICES & SDKs
-Last updated: [DATE]
+THIRD-PARTY SERVICES & SDKS
+Last updated: December 7, 2026
 
 We use no advertising SDKs. The services below are what the app actually relies on.
 
 1. Firebase Authentication (Google)
-   Purpose: sign-in and account security (email + password, or Google sign-in) and keeping you signed in.
-   Data: email, display name, profile photo URL (Google sign-in), account ID, sign-in timestamps, hashed password held by Firebase.
-   Location: Google Cloud (Firebase project "e-accountantforyou").
+- Purpose: sign-in and account security (email + password, or Google sign-in) and keeping you signed in.
+- Data: email, display name, profile photo URL (Google sign-in), account ID, sign-in timestamps, hashed password held by Firebase.
+- Location: Google Cloud (Firebase project "e-accountantforyou").
 
 2. Cloud Firestore (Google)
-   Purpose: cloud sync and backup of your workspace across devices.
-   Data: entities, books, accounts, journal entries, recurring schedules, period locks, COA rules, page layouts, and receipt records including a preview image, stored under your own user ID. Firestore security rules allow only the signed-in owner to access them.
-   Location: Google Cloud.
+- Purpose: cloud sync and backup of your workspace across devices, with an offline cache on your device.
+- Data: entities, books, accounts, journal entries, recurring schedules, period locks, COA rules, page layouts, and receipt records including a preview image, stored under your own user ID. Firestore security rules allow only the signed-in owner to access them.
+- Location: Google Cloud.
 
-3. Google Analytics for Firebase
-   Purpose: aggregate usage measurement where the browser supports it.
-   Data: pseudonymous app-instance identifier, device/browser type, approximate region, usage events. No ledger content is sent as an analytics event by this app.
-   Location: Google Cloud.
+3. Google Analytics for Firebase (opt-in only)
+- Purpose: aggregate usage measurement, only if you opt in through the cookie banner.
+- Data: pseudonymous app-instance identifier, device/browser type, approximate region, usage events. No ledger content is sent as an analytics event by this app.
+- Location: Google Cloud.
 
-4. Gemini API (Google), through our server
-   Purpose: optional AI receipt and document scanning, only when you tap scan.
-   Data: the single image or text you submit, sent from our server route (/api/ai/scan-document) to Google to extract merchant, date, line items and totals. The API key stays on the server. The route is rate limited.
-   Location: our server, then Google.
+4. Gemini API (Google), through our server (where available)
+- Purpose: optional AI receipt and document scanning, only when you tap scan and only where the scanning server is available.
+- Data: the single image or text you submit, sent from our server route (/api/ai/scan-document) to Google to extract merchant, date, line items and totals. The API key stays on the server. The route is rate limited. Where the server is not available, you enter details manually.
+- Location: our server, then Google.
 
 5. Firebase Hosting and the service worker (PWA)
-   Purpose: serving the web app and caching app files for offline use.
-   Data: standard web-server request data (IP address, user agent, URL). The service worker caches app files, not your ledger.
+- Purpose: serving the web app and caching app files for offline use.
+- Data: standard web-server request data (IP address, user agent, URL). The service worker caches app files, not your ledger.
 
 6. On-device storage (localStorage, IndexedDB, Cache Storage)
-   Purpose: offline use, preferences, optional PIN lock, and the Demo sandbox.
-   Data: local copy of your workspace and settings. Cleared by Delete My Data and by clearing browser data.
+- Purpose: offline use, preferences, optional PIN lock, and the Demo sandbox.
+- Data: local copy of your workspace and settings. Cleared by Delete My Data and by clearing browser data.
 
 7. Device camera and file picker
-   Purpose: attach receipt images and import or export CSV and JSON backups, only when you start the action.
+- Purpose: attach receipt images and import or export CSV and JSON backups, only when you start the action.
 
 8. Bundled libraries (Lucide icons, Recharts, html2canvas, JSZip, React)
-   Purpose: icons, charts, PDF/image export and backup packaging. They run in your browser and make no network calls to third parties.
+- Purpose: icons, charts, PDF/image export and backup packaging. They run in your browser and make no network calls to third parties.
 
 Changes
 If we add or remove a service that handles personal data, we will update this list and the Privacy Policy.

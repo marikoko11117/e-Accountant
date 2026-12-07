@@ -1,12 +1,10 @@
-DRAFT - not legal advice. Fill in every [BRACKETED] item and have a qualified lawyer review before public release.
-
 TERMS OF SERVICE
-Last updated: [DATE]
+Last updated: December 7, 2026
 
-These terms govern your use of e-Accountant (the web app, installable PWA and Android app), operated by [LEGAL ENTITY NAME / TRADING NAME] ("we", "us"). By creating an account or using the app you agree to these terms. If you do not agree, do not use the app.
+These terms govern your use of e-Accountant (the web app, installable PWA and Android app), operated by ABMSHENANIGANS, an individual research project operated by [YOUR FULL NAME] ("we", "us"). By creating an account or using the app you agree to these terms. If you do not agree, do not use the app.
 
 1. THE SERVICE
-e-Accountant provides double-entry bookkeeping tools: Chart of Accounts, journals, ledgers, trial balance, financial statements, receipt capture and optional AI receipt scanning, recurring entries, period locks, physical-journal page layouts, and exports. We may add, change or remove features.
+e-Accountant provides double-entry bookkeeping tools: Chart of Accounts, journals, ledgers, trial balance, financial statements, receipt capture and optional AI receipt scanning, recurring entries, period locks, physical-journal page layouts, and exports. We may add, change or remove features. The app is an independent project and may change or be discontinued.
 
 2. NOT PROFESSIONAL ADVICE
 The app and its reports do not replace a statutory audit, or accounting, tax or legal advice. You are responsible for the accuracy and completeness of your records and for meeting your own legal and tax obligations. A "CPA review" or "signed" stamp inside the app is a workflow marker and is not an audit opinion or a legal signature unless your own professional or legal process makes it so.
@@ -17,16 +15,17 @@ The app and its reports do not replace a statutory audit, or accounting, tax or 
 - Tell us promptly if you suspect unauthorised access.
 
 4. YOUR DATA
-- You own your data. You give us the limited permission needed to store, sync, display, back up and process it to run the service (including sending a receipt or document you choose to scan to our AI provider).
+- You own your data. You give us the limited permission needed to store, sync, display, back up and process it to run the service, including sending a receipt or document you choose to scan to our AI provider.
 - Posted journal entries are not edited in place. Corrections create a linked replacement and void the original, so an audit trail is kept.
 - Cloud sync uses Google Firebase. Keep your own regular backups (Settings -> Backup). Clearing browser data or uninstalling the app can remove the on-device copy.
+- Please enter only information you are allowed to share. [OPTIONAL: While the app is in testing, avoid entering real bank, card or other highly sensitive financial records you cannot afford to lose or expose.]
 - Our Privacy Policy and Cookies & Storage Policy explain how data is handled.
 
 5. ACCEPTABLE USE
 Do not: break the law; use the app to record, hide or launder unlawful activity; upload malware or content you have no right to upload; attack, probe or overload the service or its AI route; bypass rate limits or security rules; access another person's data; or resell or reverse engineer the service except where the law allows.
 
 6. AI SCANNING
-AI scanning is optional and may be wrong. Always review extracted merchants, dates, amounts and suggested accounts before you post an entry. Do not submit documents you are not allowed to share with a third-party AI service. Usage limits may apply.
+AI scanning is optional, may not be available in every deployment, and may be wrong. Always review extracted merchants, dates, amounts and suggested accounts before you post an entry. Do not submit documents you are not allowed to share with a third-party AI service. Usage limits may apply.
 
 7. AVAILABILITY AND CHANGES
 We aim to keep the service available but do not guarantee uninterrupted or error-free operation. We may suspend or change features, for example for maintenance, security or third-party outages.
@@ -35,20 +34,20 @@ We aim to keep the service available but do not guarantee uninterrupted or error
 The app, its design and code belong to us or our licensors. You get a personal, non-exclusive, non-transferable right to use it under these terms. Third-party components stay under their own licences.
 
 9. TERMINATION
-You may stop using the app at any time and can ask us to delete your cloud data and account (see the Privacy Policy). We may suspend or end access if you breach these terms or misuse the service. Sections that by nature should survive (for example 2, 10 and 11) survive termination.
+You may stop using the app at any time and can delete your workspace data in the app or ask us to delete your account (see the Privacy Policy). We may suspend or end access if you breach these terms or misuse the service. Sections that by nature should survive (for example 2, 10 and 11) survive termination.
 
 10. DISCLAIMERS
 The service is provided "as is" and "as available". To the fullest extent the law allows, we disclaim all warranties, including fitness for a particular purpose and accuracy of calculations, reports or AI output.
 
 11. LIMITATION OF LIABILITY
-To the fullest extent the law allows, we are not liable for indirect, incidental, special or consequential loss, or loss of profits, revenue or data, arising from your use of the service. Our total liability for any claim is limited to [the amount you paid us in the 12 months before the claim, or USD [AMOUNT] if you paid nothing]. Nothing here limits liability that cannot be limited by law, and your statutory consumer rights are not affected.
+To the fullest extent the law allows, we are not liable for indirect, incidental, special or consequential loss, or loss of profits, revenue or data, arising from your use of the service. Our total liability for any claim is limited to the amount you paid us in the 12 months before the claim, which is zero while the app is free. Nothing here limits liability that cannot be limited by law, and your statutory consumer rights are not affected.
 
 12. GOVERNING LAW AND DISPUTES
-These terms are governed by the laws of [GOVERNING LAW / JURISDICTION]. [Courts / arbitration clause as advised by your lawyer.]
+These terms are governed by the laws of the Republic of the Philippines. [VENUE: the proper courts of [CITY], Philippines.]
 
 13. CHANGES TO THESE TERMS
 We may update these terms. The "Last updated" date will change and, for material changes, we will notify you in the app or by email. Continuing to use the app after a change means you accept it.
 
 14. CONTACT
-[SUPPORT EMAIL]
-[LEGAL ENTITY NAME], [JURISDICTION / ADDRESS]
+- nniubizaizi@gmail.com
+- ABMSHENANIGANS, an individual research project operated by [YOUR FULL NAME], Philippines

@@ -1,58 +1,38 @@
-DRAFT - not legal advice. Fill in every [BRACKETED] item and have a qualified lawyer review before public release.
-
 COOKIES & STORAGE POLICY
-Last updated: [DATE]
+Last updated: December 7, 2026
 
-e-Accountant uses cookies and similar browser storage (localStorage, IndexedDB and the browser cache) to keep you signed in, make the app work offline, remember your settings, and measure aggregate usage. We do not use advertising or cross-site tracking cookies.
+e-Accountant uses cookies and similar browser storage (localStorage, IndexedDB and the browser cache) to keep you signed in, make the app work offline, and remember your settings. We do not use advertising or cross-site tracking cookies.
 
 1. CATEGORIES
-- Strictly necessary: sign-in session, workspace data needed to run the app, and your saved cookie choice. These cannot be switched off in the app.
+- Strictly necessary: sign-in session, workspace data needed to run the app, offline cache and your saved cookie choice. These cannot be switched off in the app.
 - Functional: preferences and convenience settings (theme, language, currency and so on). You can decline these in the cookie banner; some settings may then not persist.
-- Measurement: Google Analytics for Firebase usage measurement where the browser supports it. See section 3.
+- Measurement: Google Analytics for Firebase. This is off unless you opt in through the cookie banner. See section 3.
 
 2. WHAT IS STORED ON YOUR DEVICE
-
-Name / key                           Category           Purpose                                              Kept
-firebase:authUser / Firebase auth    Strictly necessary Keeps your Firebase sign-in on this device           Until you sign out
- IndexedDB (firebaseLocalStorageDb)
-Firestore offline cache (IndexedDB)  Strictly necessary Local copy of your books so the app works offline    Until cleared
-e_accountant_cookie_consent          Strictly necessary Remembers your cookie choice                         Until deleted
-e_accountant_accounts_<user>         Strictly necessary Local copy of your Chart of Accounts                 Until deleted
-e_accountant_journal_<user>          Strictly necessary Local copy of your journal entries                   Until deleted
-e_accountant_books_<user>,           Strictly necessary Local copy of your books and business entities       Until deleted
- e_accountant_entities_<user>
-e_accountant_receipts_<user>         Strictly necessary Local copy of receipt records and previews           Until deleted
-e_accountant_recurring_<user>,       Strictly necessary Recurring schedules, period locks, COA rules,        Until deleted
- e_accountant_period_locks_<user>,                       page layouts
- e_accountant_coa_rules_<user>,
- e_accountant_page_layouts_<user>
-e_accountant_mobile_pin,             Functional         Optional on-device PIN screen lock                   Until deleted
- e_accountant_mobile_pin_unlocked
-e_accountant_theme,                  Functional         Light/dark mode and accent colours                   Until deleted
- e_accountant_appearance_v3
-e_accountant_lang                    Functional         Language choice (EN or ZH)                           Until deleted
-e_accountant_currency*,              Functional         Currency, fiscal-year start and date format          Until deleted
- e_accountant_fiscal_month_*,
- e_accountant_date_format_*
-e_accountant_notes_*,                Functional         Notes, recently used accounts, panel layout,         Until deleted
- e_accountant_recent_accounts,                           sidebar state and similar UI state
- e_accountant_panel_*,
- e_accountant_sidebar_collapsed
-e_accountant_tour_done_*,            Functional         Remembers that you finished onboarding               Until deleted
- e_accountant_wizard_done
-e_accountant_demo_user and           Functional         Demo sandbox (never synced)                          Until you leave demo
- related demo keys
-e-accountant-v5 (Cache Storage)      Strictly necessary Service worker cache of app files for offline use    Until a new version replaces it
-_ga, _ga_<id> (cookies) and Firebase Measurement      Pseudonymous identifiers used by Google Analytics      Per Google's defaults
- installations IndexedDB                                  for Firebase                                           (typically up to 2 years)
+- Firebase sign-in (IndexedDB "firebaseLocalStorageDb"). Strictly necessary. Keeps you signed in on this device. Kept until you sign out.
+- Firestore offline cache (IndexedDB). Strictly necessary. A local copy of your cloud data so the app works offline and queues changes. Kept until cleared.
+- e_accountant_cookie_consent. Strictly necessary. Remembers your cookie choice. Kept until deleted.
+- e_accountant_accounts_<user>, e_accountant_journal_<user>. Strictly necessary. Local copy of your Chart of Accounts and journal entries. Kept until deleted.
+- e_accountant_books_<user>, e_accountant_entities_<user>. Strictly necessary. Local copy of your books and business entities. Kept until deleted.
+- e_accountant_receipts_<user>. Strictly necessary. Local copy of receipt records and previews. Kept until deleted.
+- e_accountant_recurring_<user>, e_accountant_period_locks_<user>, e_accountant_coa_rules_<user>, e_accountant_page_layouts_<user>. Strictly necessary. Recurring schedules, period locks, COA rules and page layouts. Kept until deleted.
+- e_accountant_mobile_pin, e_accountant_mobile_pin_unlocked. Functional. Optional on-device PIN screen lock. Kept until deleted.
+- e_accountant_theme, e_accountant_appearance_v3. Functional. Light/dark mode and accent colours. Kept until deleted.
+- e_accountant_lang. Functional. Language choice (EN or ZH). Kept until deleted.
+- e_accountant_currency*, e_accountant_fiscal_month_*, e_accountant_date_format_*. Functional. Currency, fiscal-year start and date format. Kept until deleted.
+- e_accountant_notes_*, e_accountant_recent_accounts, e_accountant_panel_*, e_accountant_sidebar_collapsed. Functional. Notes, recently used accounts, panel layout and sidebar state. Kept until deleted.
+- e_accountant_tour_done_*, e_accountant_wizard_done. Functional. Remembers that you finished onboarding. Kept until deleted.
+- e_accountant_demo_user and related demo keys. Functional. Demo sandbox (never synced). Kept until you leave demo.
+- e-accountant-v5 (Cache Storage). Strictly necessary. Service worker cache of app files for offline use. Kept until a new version replaces it.
+- _ga, _ga_<id> (cookies) and Firebase Measurement installations (IndexedDB). Measurement, only if you opt in. Pseudonymous identifiers used by Google Analytics for Firebase. Kept per Google's defaults (typically up to 2 years).
 
 3. MEASUREMENT (GOOGLE ANALYTICS FOR FIREBASE)
-Where supported, the app initialises Google Analytics for Firebase to understand aggregate usage. It uses pseudonymous identifiers and does not receive your ledger content. The cookie banner records a measurement preference of "off". [IMPORTANT: confirm the app actually waits for consent before starting analytics. If it starts analytics automatically, either change the app to honour the banner or change this section to say analytics runs by default and explain how to opt out.]
+Analytics is off by default and starts only after you opt in. When on, it uses pseudonymous identifiers to understand aggregate usage and does not receive your ledger content. You can change your choice at any time by reopening the cookie banner from the footer, and you can clear the identifiers by clearing site data.
 
 4. YOUR CHOICES
 - Use the cookie banner (reopen it from the footer link) to accept or decline optional storage.
-- Clear site data in your browser to remove everything above from this device. Signing in again restores cloud data to the device. Clearing data on a device before your changes have synced can lose unsynced changes, so export a backup first.
+- Clear site data in your browser to remove everything above from this device. Signing in again restores your cloud data to the device. Clearing data before your changes have synced can lose unsynced changes, so export a backup first.
 - Block or delete cookies in your browser settings; strictly necessary items are needed for sign-in and offline use.
 
 5. CONTACT
-[PRIVACY EMAIL]
+nniubizaizi@gmail.com

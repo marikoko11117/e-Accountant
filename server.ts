@@ -142,6 +142,22 @@ async function startServer() {
   });
 
   // Multimodal receipt, invoice, and bank slip extraction + COA debit/credit prediction
+  // CORS for the AI route so a separately hosted web client (e.g. Firebase Hosting) can call this server.
+  // Only same-site, configured ALLOWED_ORIGINS and the Android shells are allowed; everything else gets no CORS headers.
+  app.use('/api/ai', (req, res, next) => {
+    const origin = req.get('origin');
+    const allowedShell = ['https://localhost', 'capacitor://localhost'];
+    if (origin && (EXTRA_ALLOWED_ORIGINS.includes(origin) || allowedShell.includes(origin))) {
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Vary', 'Origin');
+      res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+      res.setHeader('Access-Control-Max-Age', '600');
+    }
+    if (req.method === 'OPTIONS') return res.sendStatus(204);
+    next();
+  });
+
   app.post('/api/ai/scan-document', aiGuard, express.json({ limit: AI_MAX_BODY }), async (req, res) => {
     try {
       const {

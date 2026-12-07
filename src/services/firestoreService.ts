@@ -96,6 +96,8 @@ const USER_DATA_COLLECTIONS = [
   'preferences',
   'journal',
   'journalEntries',
+  'periodLocks',
+  'pageLayouts',
 ] as const;
 
 /**

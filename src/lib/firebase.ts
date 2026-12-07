@@ -6,7 +6,7 @@ import {
   persistentMultipleTabManager,
   type Firestore,
 } from 'firebase/firestore';
-import { getAnalytics, isSupported, type Analytics } from 'firebase/analytics';
+import { getAnalytics, isSupported, setAnalyticsCollectionEnabled, type Analytics } from 'firebase/analytics';
 
 // Google redirect sign-in only survives the round trip if authDomain is the same site the app is
 // served from (browsers block third-party storage otherwise). Firebase Hosting serves the auth
@@ -38,10 +38,49 @@ export const db: Firestore = initializeFirestore(firebaseApp, {
 });
 
 export let firebaseAnalytics: Analytics | null = null;
-if (typeof window !== 'undefined' && window.location.protocol !== 'file:') {
+
+// Same key as COOKIE_CONSENT_KEY in CookieConsentBanner (duplicated here to avoid a circular import).
+const COOKIE_CONSENT_STORAGE_KEY = 'e_accountant_cookie_consent';
+
+/**
+ * Google Analytics for Firebase is opt-in. It is never started at load; it only runs when the person
+ * has accepted measurement in the cookie banner. Withdrawing consent switches collection off.
+ */
+export function applyAnalyticsConsent(enabled: boolean): void {
+  if (typeof window === 'undefined' || window.location.protocol === 'file:') return;
+  if (!enabled) {
+    if (firebaseAnalytics) {
+      try {
+        setAnalyticsCollectionEnabled(firebaseAnalytics, false);
+      } catch {
+        // ignore
+      }
+    }
+    return;
+  }
+  if (firebaseAnalytics) {
+    try {
+      setAnalyticsCollectionEnabled(firebaseAnalytics, true);
+    } catch {
+      // ignore
+    }
+    return;
+  }
   isSupported()
     .then((supported) => {
-      if (supported) firebaseAnalytics = getAnalytics(firebaseApp);
+      if (supported && !firebaseAnalytics) firebaseAnalytics = getAnalytics(firebaseApp);
     })
     .catch(() => undefined);
+}
+
+// On load, honour a previously saved opt-in. No saved choice (or any parsing problem) means off.
+try {
+  if (typeof window !== 'undefined') {
+    const saved = window.localStorage.getItem(COOKIE_CONSENT_STORAGE_KEY);
+    if (saved && saved.startsWith('{') && (JSON.parse(saved) as { analytics?: boolean }).analytics === true) {
+      applyAnalyticsConsent(true);
+    }
+  }
+} catch {
+  // storage unavailable: analytics stays off
 }

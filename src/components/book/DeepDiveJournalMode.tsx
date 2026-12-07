@@ -33,6 +33,7 @@ import { prepareReceiptFile } from '../../services/receiptService';
 import { Modal } from '../common/Modal';
 import { formatMoney } from '../../utils/formatMoney';
 import { todayLocalISO } from '../../utils/dates';
+import { resolveMobileApiUrl } from '../../config/mobileMode';
 
 interface DeepDiveJournalModeProps {
   accounts: Account[];
@@ -204,7 +205,11 @@ export const DeepDiveJournalMode: React.FC<DeepDiveJournalModeProps> = ({
         return;
       }
 
-      const res = await fetch('/api/ai/scan-document', {
+      const scanUrl = resolveMobileApiUrl('/api/ai/scan-document');
+      if (!scanUrl) {
+        throw new Error('AI scanning is not available here: apply a saved COA keyword rule or pick accounts manually.');
+      }
+      const res = await fetch(scanUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -230,7 +235,7 @@ export const DeepDiveJournalMode: React.FC<DeepDiveJournalModeProps> = ({
 
       const contentType = res.headers.get('content-type') || '';
       if (!contentType.includes('application/json')) {
-        throw new Error('Offline mode active: apply a saved COA keyword rule or pick accounts manually.');
+        throw new Error('AI scanning is not available on this site (no scanning server reachable): apply a saved COA keyword rule or pick accounts manually.');
       }
 
       const json = await res.json();

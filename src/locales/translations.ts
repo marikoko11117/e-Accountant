@@ -718,7 +718,7 @@ export const translations = {
     'deletion.confirmPhraseHint': 'Type {phrase} below to confirm:',
     'deletion.executeBtn': 'Delete My Account & Data',
     'deletion.deletingBtn': 'Deleting…',
-    'deletion.successCloud': 'Your profile and all on-device data have been permanently deleted.',
+    'deletion.successCloud': 'Your cloud workspace data and all on-device data have been permanently deleted. To also remove your sign-in account, email the privacy contact.',
     'deletion.successLocal': 'All local bookkeeping data and your profile have been removed.',
     'compliance.draftNotice': 'Draft — not legal advice. Fill in verified operator details via environment variables before public release.',
 
@@ -1471,7 +1471,7 @@ export const translations = {
     'deletion.confirmPhraseHint': '请在下方输入 {phrase} 以确认：',
     'deletion.executeBtn': '永久删除我的账号与数据',
     'deletion.deletingBtn': '正在删除…',
-    'deletion.successCloud': '您的本地资料及所有本机账簿数据已永久删除。',
+    'deletion.successCloud': '您的云端工作区数据及所有本机账簿数据已永久删除。如需同时删除登录账号，请发送邮件联系隐私联系人。',
     'deletion.successLocal': '所有本机账簿数据及本地个人资料已清除。',
     'compliance.draftNotice': '草案声明 — 不构成法律意见。公开发布前请通过环境变量配置经核实的运营主体信息。',
 

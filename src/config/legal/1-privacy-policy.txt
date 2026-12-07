@@ -1,19 +1,17 @@
-DRAFT - not legal advice. Fill in every [BRACKETED] item and have a qualified lawyer review before public release.
-
 PRIVACY POLICY
-Last updated: [DATE]
+Last updated: December 7, 2026
 
-e-Accountant ("we", "us", "the app") is operated by [LEGAL ENTITY NAME / TRADING NAME] (see Operator Details). This policy explains what personal data the app handles, why, who it is shared with, and the choices you have.
+e-Accountant ("we", "us", "the app") is operated by ABMSHENANIGANS, an individual research project operated by [YOUR FULL NAME] (see Operator Details). This policy explains what personal data the app handles, why, who it is shared with, and the choices you have. It is written with the Philippine Data Privacy Act of 2012 (Republic Act No. 10173) in mind.
 
 1. WHAT WE COLLECT
 
 a) Account data. When you register or sign in with email and password, or with "Continue with Google", Firebase Authentication (Google) handles your email address, display name, profile photo URL (Google sign-in only), account ID and sign-in timestamps. Your password is processed and stored in hashed form by Firebase; we never see or store it.
 
-b) Bookkeeping data. Your business entities, books, Chart of Accounts, journal entries, recurring schedules, period locks, COA rules, page layouts, notes and receipt records. For each receipt this includes the file name, merchant, amount, date, description and a preview image of the receipt you add.
+b) Bookkeeping data. Your business entities, books, Chart of Accounts, journal entries, recurring schedules, period locks, COA rules, page layouts, notes and receipt records. For each receipt this includes the file name, merchant, amount, date, description and a preview image of the receipt you add. This data may include financial information about you, your business and other people.
 
 c) Preferences. Language, theme, base currency, fiscal-year start, date format and an optional on-device PIN screen lock (the PIN is not part of your Firebase account).
 
-d) Usage and technical data. Google Analytics for Firebase may collect a pseudonymous app-instance identifier, device and browser type, approximate region and usage events where the browser supports it. Our hosting provider and servers see standard request data such as IP address, user agent and requested URL.
+d) Technical data. Our hosting provider and servers see standard request data such as IP address, user agent and requested URL. Google Analytics for Firebase collects pseudonymous usage data only if you opt in through the cookie banner (see Cookies & Storage).
 
 e) AI scan inputs. Only if you choose to scan a receipt or document: the single image or text you submit.
 
@@ -22,36 +20,36 @@ e) AI scan inputs. Only if you choose to scan a receipt or document: the single 
 - To store, sync and back up your books across your devices.
 - To show your ledgers, reports and exports.
 - To extract details from a receipt or document when you ask for an AI scan.
-- To understand aggregate usage and fix problems.
-- To respond to your requests and to protect the service from abuse (for example rate limiting the AI scan route).
+- To understand aggregate usage and fix problems (analytics only if you opt in).
+- To respond to your requests and protect the service from abuse, for example by rate limiting the AI scan route.
 
 We do not sell your personal data and we do not run advertising SDKs or use your data for advertising.
 
 3. WHERE YOUR DATA LIVES
-- In the cloud: your account and workspace are stored with Google Firebase (Authentication and Cloud Firestore). Your records sit under your own user ID and Firestore security rules allow only the signed-in owner to read or write them.
-- On your device: a local copy is kept in browser or phone storage so the app works offline.
+- In the cloud: your account and workspace are stored with Google Firebase (Authentication and Cloud Firestore). Your records sit under your own user ID, and Firestore security rules allow only the signed-in owner to read or write them.
+- On your device: a local copy is kept in browser or phone storage, including a Firestore offline cache, so the app works offline.
 - Demo mode: demo data stays in sandbox storage on your device only and is not synced.
 
 4. WHO WE SHARE IT WITH (SERVICE PROVIDERS)
-- Google (Firebase Authentication, Cloud Firestore, Firebase Hosting, Google Analytics for Firebase).
-- Google (Gemini API), only when you run an AI scan. Your submitted image or text goes from our server to Google to return extracted fields. The API key stays on our server.
-We share data with these providers only to run the features described here. We may also disclose data if the law requires it. If our business is sold or restructured, data may transfer to the successor under this policy.
+- Google (Firebase Authentication, Cloud Firestore, Firebase Hosting, and Google Analytics for Firebase if you opt in).
+- Google (Gemini API), only when you run an AI scan and only where the AI scanning server is available. Your submitted image or text goes from our server to Google to return extracted fields. The API key stays on the server.
+We share data with these providers only to run the features described here. We may also disclose data if the law requires it.
 
 5. INTERNATIONAL TRANSFERS
-Google processes data on infrastructure that may be outside your country. [Add the region of your Firebase project and the legal transfer mechanism you rely on, if you know it.]
+Google processes data on infrastructure that may be outside the Philippines. By using the app you understand your data may be processed in other countries under Google's terms.
 
 6. HOW LONG WE KEEP IT
-Cloud data stays until you delete it or ask us to delete it. On-device data stays until you delete it in the app or clear your browser or app data. Backups you export are under your control.
+Cloud data stays until you delete it or ask us to delete it. Deleted data may remain in Google backups for a limited period. On-device data stays until you delete it in the app or clear your browser or app data. Backups you export are under your control.
 
-7. YOUR CHOICES AND RIGHTS
+7. YOUR RIGHTS AND CHOICES
+Under the Data Privacy Act you have the right to be informed, to access your data, to object, to correct inaccurate data, to erasure or blocking, to data portability, to claim damages for misuse, and to file a complaint with the National Privacy Commission (privacy.gov.ph). People outside the Philippines may have similar rights under their own laws.
 - Export: Settings -> Backup downloads a full JSON backup. CSV and PDF exports are available from reports and ledgers.
-- Delete on this device: Settings -> Data Rights & Account Deletion removes the on-device copy of your workspace and signs you out. [IMPORTANT: confirm this wording against the app. At the time of writing this action clears local data; deleting the cloud copy and the sign-in account is handled on request.]
-- Delete cloud data and your account: email [PRIVACY EMAIL] and we will delete your Firestore records and your Firebase account within [30] days and confirm when done.
-- Access, correction, portability, objection and restriction: email [PRIVACY EMAIL]. Depending on where you live you may also have the right to complain to your data protection authority.
-- Cookies and storage: manage your choices through the cookie banner (reopenable from the footer) and your browser settings. See "Cookies & Storage".
+- Delete: Settings -> Data Rights & Account Deletion removes your workspace records from the cloud and from this device and signs you out. To also remove your sign-in account (email and Firebase account), or if you think anything was left behind, email nniubizaizi@gmail.com and we will delete it within 30 days and confirm when done.
+- Access, correction, objection or any other request: email nniubizaizi@gmail.com.
+- Cookies and storage: manage your choices through the cookie banner (reopenable from the footer) and your browser settings.
 
-8. SECURITY
-Traffic is encrypted in transit (HTTPS). Access to your cloud records is limited to your signed-in account by security rules. No system is perfectly secure; keep your device and password safe, enable a device lock, and keep regular backups.
+8. SECURITY AND BREACHES
+Traffic is encrypted in transit (HTTPS). Access to your cloud records is limited to your signed-in account by security rules. No system is perfectly secure, so keep your device and password safe and keep regular backups. If a personal data breach affects you and the law requires notice, we will notify affected users and the National Privacy Commission within the time the law requires.
 
 9. CHILDREN
 The app is intended for people aged 16 or over (18 or over to administer a commercial business entity). It is not directed to children under 13 and we do not knowingly collect their data. If you believe a child has given us data, contact us and we will delete it.
@@ -60,6 +58,5 @@ The app is intended for people aged 16 or over (18 or over to administer a comme
 We may update this policy. The "Last updated" date will change and, for material changes, we will tell you in the app or by email.
 
 11. CONTACT
-Privacy contact: [PRIVACY EMAIL]
-General support: [SUPPORT EMAIL]
-Operator: [LEGAL ENTITY NAME], [JURISDICTION / ADDRESS]
+- Privacy and support: nniubizaizi@gmail.com
+- Operator: ABMSHENANIGANS, an individual research project operated by [YOUR FULL NAME], Philippines
