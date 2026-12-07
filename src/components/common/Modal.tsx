@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 
 const FOCUSABLE_SELECTOR = [
   'a[href]',
@@ -157,9 +158,14 @@ export const Modal: React.FC<ModalProps> = ({
     };
   }, [isOpen]);
 
-  if (!isOpen) return null;
+  if (!isOpen || typeof document === 'undefined') return null;
 
-  return (
+  // Rendered through a portal on <body>: a `fixed inset-0` overlay is only viewport-sized when none of
+  // its ancestors creates a stacking context / containing block (transforms, filters, animations).
+  // Inside the page layout the sticky top bar and sidebar could sit above the blur or the blur could
+  // stop short of the screen edges. On <body> the overlay always covers the whole screen. Theme classes
+  // and CSS variables live on <html>, so styling is unaffected.
+  return createPortal(
     <div
       onMouseDown={(e) => {
         mouseDownOnBackdropRef.current = e.target === e.currentTarget;
@@ -184,7 +190,8 @@ export const Modal: React.FC<ModalProps> = ({
       >
         {children}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
 

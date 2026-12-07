@@ -48,12 +48,16 @@ export const Sidebar: React.FC = () => {
         ${collapsed ? 'w-20' : 'w-60'}`}
     >
       <div>
-        <div className="flex items-center justify-between h-16 px-4 border-b border-slate-200/60 dark:border-slate-800/80">
+        <div
+          className={`relative flex items-center h-16 border-b border-slate-200/60 dark:border-slate-800/80 ${
+            collapsed ? 'justify-center px-2' : 'justify-between px-4'
+          }`}
+        >
           <Link
             to={IS_MOBILE_ONLY ? '/shelf' : '/welcome'}
             title={t('nav.homePage')}
             aria-label={t('nav.homePage')}
-            className="flex items-center space-x-2.5 overflow-hidden"
+            className="flex items-center space-x-2.5 overflow-hidden shrink-0"
           >
             <div className="flex items-center justify-center w-9 h-9 rounded-xl neo-inset text-brand-600 dark:text-brand-400 shrink-0">
               <Calculator className="w-4 h-4" />
@@ -65,12 +69,18 @@ export const Sidebar: React.FC = () => {
             )}
           </Link>
 
+          {/* Expanded: inline chevron. Collapsed: the sidebar is only 80px wide, so the chevron sits on the
+              sidebar's edge instead of squeezing the logo. */}
           <button
             type="button"
             onClick={toggleSidebar}
             title={collapsed ? t('nav.expand') : t('nav.collapse')}
             aria-label={collapsed ? t('nav.expand') : t('nav.collapse')}
-            className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg text-slate-500 hover:text-slate-900 dark:hover:text-white transition-colors"
+            className={
+              collapsed
+                ? "absolute -right-3.5 top-1/2 -translate-y-1/2 z-10 h-7 w-7 flex items-center justify-center rounded-full bg-[var(--neo-surface)] border border-slate-200/80 dark:border-slate-700/80 shadow-md text-slate-500 hover:text-slate-900 dark:hover:text-white transition-colors after:content-[''] after:absolute after:-inset-2"
+                : 'min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg text-slate-500 hover:text-slate-900 dark:hover:text-white transition-colors'
+            }
           >
             {collapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
           </button>

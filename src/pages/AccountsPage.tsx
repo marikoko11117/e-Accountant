@@ -37,6 +37,16 @@ import { exportAccountsToCSV } from '../utils/csvExport';
 import { EmptyAccountsState } from '../components/common/EmptyState';
 import { formatMoney, usePreferredCurrency } from '../utils/formatMoney';
 
+
+// Account-type pills for the chart of accounts (tints follow the app's semantic colors)
+const ACCOUNT_TYPE_BADGE: Record<keyof typeof ACCOUNT_TYPE_CONFIG, string> = {
+  asset: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
+  liability: 'bg-rose-500/10 text-rose-700 dark:text-rose-300',
+  equity: 'bg-violet-500/10 text-violet-700 dark:text-violet-300',
+  income: 'bg-sky-500/10 text-sky-700 dark:text-sky-300',
+  expense: 'bg-amber-500/10 text-amber-700 dark:text-amber-300',
+};
+
 export const AccountsPage: React.FC = () => {
   const { user, isDemo } = useAuth();
   const { t } = useLanguage();
@@ -437,110 +447,106 @@ export const AccountsPage: React.FC = () => {
           onNewSubAccount={openNewModal}
         />
       ) : (
-        /* Master Ruled Compliance Register */
+        /* Chart of accounts register */
         <div className="neo-card p-3 sm:p-5">
-          <div className="border-2 border-slate-300 dark:border-slate-700/80 rounded-2xl bg-[#fffef9] dark:bg-[#111726] overflow-hidden">
-            {/* Ruled Compliance Header */}
-            <div className="px-5 py-3.5 border-b-2 border-slate-400/80 dark:border-slate-600/80 bg-[#f6f4ea] dark:bg-slate-900/90 flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <p className="text-xs font-mono uppercase tracking-widest text-slate-500 dark:text-slate-400">
-                  E-ACCOUNTANT · {t('accounts.title')}
-                </p>
-                <h2 className="font-serif font-bold text-base text-slate-900 dark:text-white leading-snug mt-0.5">
-                  {t('accounts.sheetView')}
-                </h2>
-              </div>
-
-              <span className="font-mono text-xs font-bold text-slate-700 dark:text-slate-300">
-                {filteredAccounts.length} · 1000–5999
-              </span>
+          <div className="flex flex-wrap items-center justify-between gap-3 px-1 pb-3">
+            <div className="min-w-0">
+              <h2 className="font-display font-bold text-base text-slate-900 dark:text-white tracking-tight">
+                {t('accounts.title')}
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{t('accounts.sheetView')}</p>
             </div>
+            <span className="neo-pill-inset px-3 py-1 text-xs font-semibold tabular-nums text-slate-600 dark:text-slate-300">
+              {filteredAccounts.length} · 1000–5999
+            </span>
+          </div>
 
-            {/* Ruled Compliance Table */}
+          <div className="neo-inset overflow-hidden">
             <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-xs">
+              <table className="w-full min-w-[40rem] border-collapse text-xs">
                 <thead>
-                  <tr className="border-b border-slate-300 dark:border-slate-700/80 text-xs font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400 bg-[#faf7ec] dark:bg-slate-900/50">
-                    <th className="py-2.5 px-3 text-left w-28 border-r border-slate-300 dark:border-slate-700/80">
-                      {t('accounts.type')}
-                    </th>
-                    <th className="py-2.5 px-3 text-left border-r border-slate-300 dark:border-slate-700/80">
-                      {t('common.account')}
-                    </th>
-                    <th className="py-2.5 px-3 text-center w-20 border-r border-slate-300 dark:border-slate-700/80">
-                      {t('accounts.code')}
-                    </th>
-                    <th className="py-2.5 px-3 text-right w-32 border-r border-slate-300 dark:border-slate-700/80">
-                      {t('journal.debitLabel')}
-                    </th>
-                    <th className="py-2.5 px-3 text-right w-32 border-r border-slate-300 dark:border-slate-700/80">
-                      {t('journal.creditLabel')}
-                    </th>
-                    <th className="py-2.5 px-3 text-center w-28">{t('common.actions')}</th>
+                  <tr className="text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-slate-300/50 dark:border-slate-600/40">
+                    <th className="py-3 px-4 text-left font-semibold w-32">{t('accounts.type')}</th>
+                    <th className="py-3 px-3 text-left font-semibold">{t('common.account')}</th>
+                    <th className="py-3 px-3 text-center font-semibold w-20">{t('accounts.code')}</th>
+                    <th className="py-3 px-3 text-right font-semibold w-32">{t('journal.debitLabel')}</th>
+                    <th className="py-3 px-3 text-right font-semibold w-32">{t('journal.creditLabel')}</th>
+                    <th className="py-3 px-3 text-center font-semibold w-28">{t('common.actions')}</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-sky-200/60 dark:divide-slate-800/90">
+                <tbody>
                   {sheetRows.map(({ account: acc, isChild }) => {
                     const isDebitNormal = acc.normalBalance === 'debit';
                     const isArchived = acc.status === 'archived';
-                    const formattedBal = formatMoney(acc.currentBalance || 0, currency);
+                    const balance = acc.currentBalance || 0;
+                    const formattedBal = formatMoney(balance, currency);
+                    const amountTone = (colored: string) =>
+                      balance === 0 ? 'text-slate-400 dark:text-slate-500' : colored;
 
                     return (
                       <tr
                         key={acc.id}
-                        className={`hover:bg-slate-100/60 dark:hover:bg-slate-800/35 transition-colors ${
+                        className={`border-t border-slate-200/60 dark:border-slate-700/40 first:border-t-0 hover:bg-white/60 dark:hover:bg-white/5 transition-colors ${
                           isArchived ? 'opacity-55' : ''
                         }`}
                       >
-                        <td className="py-2.5 px-3 border-r border-slate-300 dark:border-slate-700/80 font-mono text-xs uppercase text-slate-500 dark:text-slate-400">
-                          {t(ACCOUNT_TYPE_CONFIG[acc.type].labelKey as Parameters<typeof t>[0])}
+                        <td className="py-3 px-4">
+                          <span
+                            className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                              ACCOUNT_TYPE_BADGE[acc.type]
+                            }`}
+                          >
+                            {t(ACCOUNT_TYPE_CONFIG[acc.type].labelKey as Parameters<typeof t>[0])}
+                          </span>
                         </td>
 
-                        <td
-                          className={`py-2.5 px-3 border-r border-slate-300 dark:border-slate-700/80 ${
-                            isChild ? 'pl-9' : ''
-                          }`}
-                        >
-                          <div className="flex items-baseline gap-1.5">
-                            {isChild && (
-                              <CornerDownRight className="w-3 h-3 text-slate-400 shrink-0 self-center" />
-                            )}
-                            <span className="font-serif font-bold text-[13px] text-slate-900 dark:text-white">
+                        <td className={`py-3 px-3 ${isChild ? 'pl-8' : ''}`}>
+                          <div className="flex items-center gap-1.5">
+                            {isChild && <CornerDownRight className="w-3 h-3 text-slate-400 shrink-0" />}
+                            <span className="font-semibold text-[13px] text-slate-900 dark:text-white">
                               {acc.name}
                             </span>
                             {isArchived && (
-                              <span className="font-mono text-xs text-amber-600 dark:text-amber-400 ml-1">
-                                [{t('common.archive')}]
+                              <span className="text-[11px] font-semibold text-amber-600 dark:text-amber-400 ml-1">
+                                {t('common.archive')}
                               </span>
                             )}
                           </div>
                           {acc.description && (
-                            <p className="font-serif italic text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
-                              ({acc.description})
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
+                              {acc.description}
                             </p>
                           )}
                         </td>
 
-                        <td className="py-2.5 px-3 border-r border-slate-300 dark:border-slate-700/80 text-center font-mono text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+                        <td className="py-3 px-3 text-center font-mono text-xs text-slate-500 dark:text-slate-400 tabular-nums">
                           {acc.code}
                         </td>
 
-                        <td className="py-2.5 px-3 border-r border-slate-300 dark:border-slate-700/80 text-right font-mono tabular-nums font-semibold text-emerald-700 dark:text-emerald-400">
+                        <td
+                          className={`py-3 px-3 text-right font-mono tabular-nums font-semibold ${amountTone(
+                            'text-emerald-700 dark:text-emerald-400'
+                          )}`}
+                        >
                           {isDebitNormal ? formattedBal : ''}
                         </td>
 
-                        <td className="py-2.5 px-3 border-r border-slate-300 dark:border-slate-700/80 text-right font-mono tabular-nums font-semibold text-sky-600 dark:text-sky-400">
+                        <td
+                          className={`py-3 px-3 text-right font-mono tabular-nums font-semibold ${amountTone(
+                            'text-sky-600 dark:text-sky-400'
+                          )}`}
+                        >
                           {!isDebitNormal ? formattedBal : ''}
                         </td>
 
-                        <td className="py-2.5 px-2 text-center">
+                        <td className="py-3 px-2 text-center">
                           <div className="inline-flex items-center justify-center space-x-1">
                             <button
                               type="button"
                               onClick={() => openEditModal(acc)}
                               title={t('common.edit')}
                               aria-label={t('accounts.editAria').replace('{name}', acc.name)}
-                              className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-slate-500 hover:text-brand-600 dark:hover:text-brand-400 transition-colors"
+                              className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-slate-500 hover:text-brand-600 dark:hover:text-brand-400 hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
                             >
                               <Edit2 className="w-3.5 h-3.5" />
                             </button>
@@ -550,7 +556,7 @@ export const AccountsPage: React.FC = () => {
                                 onClick={() => openActionModal(acc, 'archive')}
                                 title={t('common.archive')}
                                 aria-label={t('accounts.archiveAria').replace('{name}', acc.name)}
-                                className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-slate-500 hover:text-amber-500 transition-colors"
+                                className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-slate-500 hover:text-amber-500 hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
                               >
                                 <Archive className="w-3.5 h-3.5" />
                               </button>
@@ -560,7 +566,7 @@ export const AccountsPage: React.FC = () => {
                                 onClick={() => openActionModal(acc, 'unarchive')}
                                 title={t('common.unarchive')}
                                 aria-label={t('accounts.unarchiveAria').replace('{name}', acc.name)}
-                                className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-slate-500 hover:text-emerald-500 transition-colors"
+                                className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-slate-500 hover:text-emerald-500 hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
                               >
                                 <RotateCcw className="w-3.5 h-3.5" />
                               </button>
@@ -570,7 +576,7 @@ export const AccountsPage: React.FC = () => {
                               onClick={() => openActionModal(acc, 'delete')}
                               title={t('common.delete')}
                               aria-label={t('accounts.deleteAria').replace('{name}', acc.name)}
-                              className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-slate-500 hover:text-rose-500 transition-colors"
+                              className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-slate-500 hover:text-rose-500 hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
@@ -582,14 +588,16 @@ export const AccountsPage: React.FC = () => {
                 </tbody>
               </table>
             </div>
+          </div>
 
-            {/* Ruled Carried Forward Footer */}
-            <div className="px-5 py-2.5 bg-[#f6f4ea] dark:bg-slate-900/90 border-t-2 border-slate-400/80 dark:border-slate-600/80 flex flex-wrap justify-between gap-2 text-xs font-mono font-bold">
-              <span className="text-slate-600 dark:text-slate-300">
-                {t('common.total')}
+          <div className="flex flex-wrap items-center justify-between gap-2 px-1 pt-3 text-xs">
+            <span className="font-semibold text-slate-600 dark:text-slate-300">{t('common.total')}</span>
+            <div className="flex flex-wrap items-center gap-2 font-mono tabular-nums font-semibold">
+              <span className="neo-pill-inset px-3 py-1 text-emerald-700 dark:text-emerald-400">
+                {t('journal.debitLabel')} {formatMoney(registerTotals.debit, currency)}
               </span>
-              <span className="tabular-nums text-slate-900 dark:text-white">
-                {t('journal.debitLabel')} {formatMoney(registerTotals.debit, currency)} · {t('journal.creditLabel')} {formatMoney(registerTotals.credit, currency)}
+              <span className="neo-pill-inset px-3 py-1 text-sky-600 dark:text-sky-400">
+                {t('journal.creditLabel')} {formatMoney(registerTotals.credit, currency)}
               </span>
             </div>
           </div>
