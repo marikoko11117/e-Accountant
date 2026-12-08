@@ -1,7 +1,7 @@
 TERMS OF SERVICE
 Last updated: December 7, 2026
 
-These terms govern your use of e-Accountant (the web app, installable PWA and Android app), operated by ABMSHENANIGANS, an individual research project operated by [YOUR FULL NAME] ("we", "us"). By creating an account or using the app you agree to these terms. If you do not agree, do not use the app.
+These terms govern your use of e-Accountant (the web app, installable PWA and Android app), operated by ABMSHENANIGANS, an individual, non-commercial research project based in the Philippines ("we", "us"). By creating an account or using the app you agree to these terms. If you do not agree, do not use the app.
 
 1. THE SERVICE
 e-Accountant provides double-entry bookkeeping tools: Chart of Accounts, journals, ledgers, trial balance, financial statements, receipt capture and optional AI receipt scanning, recurring entries, period locks, physical-journal page layouts, and exports. We may add, change or remove features. The app is an independent project and may change or be discontinued.
@@ -18,7 +18,7 @@ The app and its reports do not replace a statutory audit, or accounting, tax or 
 - You own your data. You give us the limited permission needed to store, sync, display, back up and process it to run the service, including sending a receipt or document you choose to scan to our AI provider.
 - Posted journal entries are not edited in place. Corrections create a linked replacement and void the original, so an audit trail is kept.
 - Cloud sync uses Google Firebase. Keep your own regular backups (Settings -> Backup). Clearing browser data or uninstalling the app can remove the on-device copy.
-- Please enter only information you are allowed to share. [OPTIONAL: While the app is in testing, avoid entering real bank, card or other highly sensitive financial records you cannot afford to lose or expose.]
+- Please enter only information you are allowed to share. While the app is in testing, avoid entering real bank, card or other highly sensitive financial records you cannot afford to lose or expose.
 - Our Privacy Policy and Cookies & Storage Policy explain how data is handled.
 
 5. ACCEPTABLE USE
@@ -43,11 +43,11 @@ The service is provided "as is" and "as available". To the fullest extent the la
 To the fullest extent the law allows, we are not liable for indirect, incidental, special or consequential loss, or loss of profits, revenue or data, arising from your use of the service. Our total liability for any claim is limited to the amount you paid us in the 12 months before the claim, which is zero while the app is free. Nothing here limits liability that cannot be limited by law, and your statutory consumer rights are not affected.
 
 12. GOVERNING LAW AND DISPUTES
-These terms are governed by the laws of the Republic of the Philippines. [VENUE: the proper courts of [CITY], Philippines.]
+These terms are governed by the laws of the Republic of the Philippines.
 
 13. CHANGES TO THESE TERMS
 We may update these terms. The "Last updated" date will change and, for material changes, we will notify you in the app or by email. Continuing to use the app after a change means you accept it.
 
 14. CONTACT
 - nniubizaizi@gmail.com
-- ABMSHENANIGANS, an individual research project operated by [YOUR FULL NAME], Philippines
+- ABMSHENANIGANS, an individual research project, Philippines

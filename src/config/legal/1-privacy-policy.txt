@@ -1,7 +1,7 @@
 PRIVACY POLICY
 Last updated: December 7, 2026
 
-e-Accountant ("we", "us", "the app") is operated by ABMSHENANIGANS, an individual research project operated by [YOUR FULL NAME] (see Operator Details). This policy explains what personal data the app handles, why, who it is shared with, and the choices you have. It is written with the Philippine Data Privacy Act of 2012 (Republic Act No. 10173) in mind.
+e-Accountant ("we", "us", "the app") is operated by ABMSHENANIGANS, an individual, non-commercial research project based in the Philippines (see Operator Details). This policy explains what personal data the app handles, why, who it is shared with, and the choices you have. It is written with the Philippine Data Privacy Act of 2012 (Republic Act No. 10173) in mind.
 
 1. WHAT WE COLLECT
 
@@ -59,4 +59,4 @@ We may update this policy. The "Last updated" date will change and, for material
 
 11. CONTACT
 - Privacy and support: nniubizaizi@gmail.com
-- Operator: ABMSHENANIGANS, an individual research project operated by [YOUR FULL NAME], Philippines
+- Operator: ABMSHENANIGANS, an individual research project, Philippines
